@@ -117,3 +117,16 @@ jobs:
         with:
           name: simulator-screens
           path: WhatsAppWatch/out
+      - name: Report simulator run
+        if: always()
+        env:
+          STATUS: ${{ job.status }}
+        run: |
+          mkdir "$RUNNER_TEMP/simreport" && cd "$RUNNER_TEMP/simreport"
+          echo "$STATUS $GITHUB_SHA" > status.txt
+          cp WhatsAppWatch/out/*.png WhatsAppWatch/out/*.log . 2>/dev/null || cp "$GITHUB_WORKSPACE"/WhatsAppWatch/out/*.png "$GITHUB_WORKSPACE"/WhatsAppWatch/out/*.log . 2>/dev/null || true
+          git init -q -b ci-sim-wa
+          git add .
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "$STATUS $GITHUB_SHA"
+          auth=$(printf 'x-access-token:%s' "${{ github.token }}" | base64)
+          git -c http.extraheader="AUTHORIZATION: basic $auth" push -qf "https://github.com/$GITHUB_REPOSITORY" ci-sim-wa
