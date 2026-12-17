@@ -1,0 +1,9 @@
+.build/
+.swiftpm/
+build/
+Payload/
+Generated/
+*.xcodeproj
+*.ipa
+.DS_Store
+.env

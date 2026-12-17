@@ -1,0 +1,148 @@
+import SwiftUI
+import Charts
+import TrackerCore
+
+extension EventKind {
+    var title: String {
+        switch self {
+        case .followed: "Подписались"
+        case .unfollowed: "Отписались"
+        case .returned: "Вернулись"
+        }
+    }
+    var color: Color {
+        switch self {
+        case .followed: .green
+        case .unfollowed: .red
+        case .returned: .blue
+        }
+    }
+}
+
+struct Bar: Identifiable {
+    let day: Date
+    let kind: EventKind
+    let count: Int
+    var id: String { "\(day.timeIntervalSince1970)-\(kind.rawValue)" }
+}
+
+struct OverviewView: View {
+    @EnvironmentObject var store: Store
+    var body: some View {
+        NavigationStack {
+            List {
+                if store.isDemo {
+                    Section { Label("Демо-данные, это не ваш аккаунт", systemImage: "exclamationmark.triangle") }
+                }
+                if let e = store.error { Section { Text(e).foregroundStyle(.red) } }
+                if store.tracker.history.isEmpty {
+                    Section { Text("Данных пока нет. Подключение Instagram в разработке, включите демо-режим.") }
+                } else {
+                    Section("Итого") {
+                        LabeledContent("Подписчиков сейчас", value: "\(store.tracker.followersCount)")
+                        ForEach(EventKind.allCases, id: \.self) {
+                            LabeledContent($0.title, value: "\(store.tracker.count($0))")
+                        }
+                    }
+                    Section("Число подписчиков") {
+                        Chart(store.tracker.history, id: \.date) {
+                            LineMark(x: .value("Дата", $0.date), y: .value("Подписчики", $0.count))
+                        }
+                        .chartYScale(domain: .automatic(includesZero: false))
+                        .frame(height: 220)
+                    }
+                    Section("По дням") {
+                        Chart(store.tracker.daily(calendar: .current).map { Bar(day: $0.day, kind: $0.kind, count: $0.count) }) {
+                            BarMark(x: .value("День", $0.day, unit: .day), y: .value("Люди", $0.count))
+                                .foregroundStyle(by: .value("Событие", $0.kind.title))
+                        }
+                        .chartForegroundStyleScale(domain: EventKind.allCases.map(\.title),
+                                                   range: EventKind.allCases.map(\.color))
+                        .frame(height: 220)
+                    }
+                }
+                Section {
+                    Toggle("Демо-режим", isOn: Binding(get: { store.isDemo }, set: { store.setDemo($0) }))
+                }
+            }
+            .navigationTitle("Обзор")
+        }
+    }
+}
+
+struct EventsView: View {
+    @EnvironmentObject var store: Store
+    @State private var kind: EventKind = .unfollowed
+    var body: some View {
+        NavigationStack {
+            List {
+                Picker("Тип", selection: $kind) {
+                    ForEach(EventKind.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                let events = store.tracker.events.filter { $0.kind == kind }.reversed()
+                if events.isEmpty { Text("Пока пусто").foregroundStyle(.secondary) }
+                ForEach(Array(events)) { e in
+                    if let p = store.tracker.people[e.personID] {
+                        NavigationLink { PersonView(person: p) } label: {
+                            VStack(alignment: .leading) {
+                                Text("@\(p.username)")
+                                Text(e.date, format: .dateTime.day().month().year().hour().minute())
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("События")
+        }
+    }
+}
+
+struct PeopleView: View {
+    @EnvironmentObject var store: Store
+    @State private var query = ""
+    var body: some View {
+        NavigationStack {
+            List(people) { p in
+                NavigationLink { PersonView(person: p) } label: {
+                    HStack {
+                        Text("@\(p.username)")
+                        Spacer()
+                        Text(p.isFollowing ? "подписан" : "отписан")
+                            .font(.caption).foregroundStyle(p.isFollowing ? .green : .red)
+                    }
+                }
+            }
+            .searchable(text: $query)
+            .navigationTitle("Подписчики")
+        }
+    }
+    var people: [Person] {
+        store.tracker.people.values
+            .filter { query.isEmpty || $0.username.localizedCaseInsensitiveContains(query) }
+            .sorted { $0.username.localizedStandardCompare($1.username) == .orderedAscending }
+    }
+}
+
+struct PersonView: View {
+    let person: Person
+    var body: some View {
+        List {
+            ForEach(Array(person.periods.enumerated()), id: \.offset) { i, period in
+                Section(i == 0 ? "Подписка" : "Возвращение \(i)") {
+                    LabeledContent("Подписался", value: text(period.start) ?? "был до начала отслеживания")
+                    LabeledContent("Отписался", value: text(period.end) ?? "подписан до сих пор")
+                    if let d = period.duration {
+                        LabeledContent("Был подписан",
+                                       value: Duration.seconds(d).formatted(.units(allowed: [.days, .hours, .minutes], width: .abbreviated)))
+                    } else if period.end != nil {
+                        LabeledContent("Был подписан", value: "неизвестно")
+                    }
+                }
+            }
+        }
+        .navigationTitle("@\(person.username)")
+    }
+    func text(_ d: Date?) -> String? { d?.formatted(date: .abbreviated, time: .shortened) }
+}
