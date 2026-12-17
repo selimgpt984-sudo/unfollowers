@@ -1,0 +1,100 @@
+import SwiftUI
+import WebKit
+import TrackerCore
+
+/// Login happens on instagram.com itself inside a web view: the app never sees the password.
+/// Only the session cookies are used afterwards, and they stay in the web view's own storage.
+struct LoginView: UIViewRepresentable {
+    let onLoggedIn: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(onLoggedIn) }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let web = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+        web.navigationDelegate = context.coordinator
+        context.coordinator.web = web
+        web.load(URLRequest(url: URL(string: "https://www.instagram.com/accounts/login/")!))
+        return web
+    }
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+
+    final class Coordinator: NSObject, WKNavigationDelegate {
+        let onLoggedIn: () -> Void
+        weak var web: WKWebView?
+        private var done = false
+        init(_ f: @escaping () -> Void) { onLoggedIn = f }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { check() }
+
+        private func check() {
+            guard !done, let store = web?.configuration.websiteDataStore.httpCookieStore else { return }
+            store.getAllCookies { [weak self] cookies in
+                guard let self, !self.done else { return }
+                let names = Set(cookies.filter { $0.domain.contains("instagram.com") }.map(\.name))
+                if names.contains("sessionid"), names.contains("ds_user_id") {
+                    self.done = true
+                    DispatchQueue.main.async { self.onLoggedIn() }
+                }
+            }
+        }
+    }
+}
+
+struct IGCredentials {
+    let userID: String
+    let csrf: String
+    let cookieHeader: String
+}
+
+enum InstagramSession {
+    static func credentials() async -> IGCredentials? {
+        let all = await WKWebsiteDataStore.default().httpCookieStore.allCookies()
+        let ig = all.filter { $0.domain.contains("instagram.com") }
+        guard let uid = ig.first(where: { $0.name == "ds_user_id" })?.value,
+              ig.contains(where: { $0.name == "sessionid" }) else { return nil }
+        let csrf = ig.first(where: { $0.name == "csrftoken" })?.value ?? ""
+        let header = ig.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
+        return IGCredentials(userID: uid, csrf: csrf, cookieHeader: header)
+    }
+
+    static func logout() async {
+        let store = WKWebsiteDataStore.default()
+        let records = await store.dataRecords(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes())
+        await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),
+                               for: records.filter { $0.displayName.contains("instagram") })
+    }
+
+    private static func request(_ url: URL, _ c: IGCredentials) -> URLRequest {
+        var r = URLRequest(url: url)
+        r.timeoutInterval = 30
+        r.setValue(c.cookieHeader, forHTTPHeaderField: "Cookie")
+        r.setValue(c.csrf, forHTTPHeaderField: "X-CSRFToken")
+        r.setValue(Instagram.appID, forHTTPHeaderField: "X-IG-App-ID")
+        r.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
+        r.setValue("https://www.instagram.com/", forHTTPHeaderField: "Referer")
+        r.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+                   forHTTPHeaderField: "User-Agent")
+        return r
+    }
+
+    private static func get(_ url: URL, _ c: IGCredentials) async throws -> Data {
+        let (data, resp) = try await URLSession.shared.data(for: request(url, c))
+        try Instagram.check(status: (resp as? HTTPURLResponse)?.statusCode ?? 0, body: data)
+        return data
+    }
+
+    /// Downloads the full follower list. Pauses between pages to stay below Instagram's rate limits.
+    static func fetchFollowers(progress: @escaping @MainActor (Int, Int) -> Void) async throws -> (profile: Instagram.Profile, list: [Follower]) {
+        guard let c = await InstagramSession.credentials() else { throw Instagram.APIError.notLoggedIn }
+        let profile = try Instagram.parseProfile(try await get(Instagram.profileURL(userID: c.userID), c))
+        var got = 0
+        let list = try await Instagram.loadAll { cursor in
+            if cursor != nil { try await Task.sleep(nanoseconds: UInt64.random(in: 1_200_000_000...2_500_000_000)) }
+            let page = try Instagram.parseFollowersPage(try await get(Instagram.followersURL(userID: c.userID, maxID: cursor), c))
+            got += page.users.count
+            await progress(got, profile.followers)
+            return page
+        }
+        return (profile, list)
+    }
+}

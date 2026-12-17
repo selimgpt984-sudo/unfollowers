@@ -28,15 +28,30 @@ struct Bar: Identifiable {
 
 struct OverviewView: View {
     @EnvironmentObject var store: Store
+    @State private var showLogin = false
     var body: some View {
         NavigationStack {
             List {
+                if !store.isDemo {
+                    Section("Instagram") {
+                        if store.connected {
+                            if let a = store.account { LabeledContent("Аккаунт", value: "@\(a)") }
+                            Button(store.syncing ? (store.progress ?? "Загрузка…") : "Обновить") { Task { await store.sync() } }
+                                .disabled(store.syncing)
+                            Button("Отключить", role: .destructive) { Task { await store.disconnect() } }
+                                .disabled(store.syncing)
+                        } else {
+                            Button("Подключить Instagram") { showLogin = true }
+                            Text("Вход проходит на сайте Instagram. Приложение не видит ваш пароль.").font(.footnote)
+                        }
+                    }
+                }
                 if store.isDemo {
                     Section { Label("Демо-данные, это не ваш аккаунт", systemImage: "exclamationmark.triangle") }
                 }
                 if let e = store.error { Section { Text(e).foregroundStyle(.red) } }
                 if store.tracker.history.isEmpty {
-                    Section { Text("Данных пока нет. Подключение Instagram в разработке, включите демо-режим.") }
+                    Section { Text("Данных пока нет. Подключите Instagram и нажмите «Обновить» или включите демо-режим. Статистика начинается с первой загрузки.") }
                 } else {
                     Section("Итого") {
                         LabeledContent("Подписчиков сейчас", value: "\(store.tracker.followersCount)")
@@ -66,6 +81,13 @@ struct OverviewView: View {
                 }
             }
             .navigationTitle("Обзор")
+            .sheet(isPresented: $showLogin) {
+                NavigationStack {
+                    LoginView { showLogin = false; store.loggedIn() }
+                        .navigationTitle("Вход в Instagram").navigationBarTitleDisplayMode(.inline)
+                        .toolbar { Button("Закрыть") { showLogin = false } }
+                }
+            }
         }
     }
 }
