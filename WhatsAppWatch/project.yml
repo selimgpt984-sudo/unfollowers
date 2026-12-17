@@ -19,6 +19,7 @@ targets:
       path: Generated/PhoneInfo.plist
       properties:
         CFBundleDisplayName: WhatsApp Watch
+        NSAppTransportSecurity: {NSAllowsLocalNetworking: true}
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
@@ -38,6 +39,7 @@ targets:
       properties:
         CFBundleDisplayName: WhatsApp
         WKApplication: true
+        NSAppTransportSecurity: {NSAllowsLocalNetworking: true}
         WKCompanionAppBundleIdentifier: dev.testtask.wawatch
         WKRunsIndependentlyOfCompanionApp: true
         NSMicrophoneUsageDescription: Нужен для записи голосовых сообщений

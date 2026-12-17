@@ -1,0 +1,23 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WhatsApp bridge</title>
+<style>body{font:16px system-ui;max-width:640px;margin:2em auto;padding:0 1em}button{font:inherit;padding:.4em .9em;margin:.2em}
+li{padding:.3em 0;border-bottom:1px solid #ddd}.s{padding:.3em .7em;border-radius:1em;background:#eee}.ok{background:#c8f0c8}.err{color:#b00}small{color:#666}</style>
+<h1>WhatsApp bridge</h1>
+<p><input id=t type=password placeholder="токен доступа" size=34> <button onclick="go()">Войти</button></p>
+<p>Статус: <span id=st class=s>нет данных</span> <small id=mode></small></p>
+<div id=box></div><p class=err id=err></p>
+<script>
+let T=localStorage.bt||'',ws;t.value=T;
+const api=(p,o={})=>fetch('/api/'+p,{...o,headers:{Authorization:'Bearer '+T,...(o.headers||{})}}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||r.status);return j});
+function go(){T=t.value;localStorage.bt=T;err.textContent='';if(ws)ws.close();
+ ws=new WebSocket((location.protocol=='https:'?'wss://':'ws://')+location.host+'/ws?token='+encodeURIComponent(T));
+ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.type=='status')show(m);else if(m.type=='message')refresh()};
+ ws.onclose=()=>{st.textContent='нет связи';st.className='s'};}
+function show(s){st.textContent=s.state;st.className='s'+(s.state=='connected'?' ok':'');mode.textContent='режим: '+s.mode;
+ if(s.state=='connected')return refresh();
+ box.innerHTML='<button onclick="login()">Подключить WhatsApp</button>'+(s.hasQr?'<p><img src="/api/qr.png?token='+encodeURIComponent(T)+'&r='+Date.now()+'" width=300></p><p>WhatsApp → Связанные устройства → Привязка устройства</p>'+(s.mode=='demo'?'<button onclick="api(\'demo/confirm\',{method:\'POST\'})">Демо: «отсканировал»</button>':''):'')}
+async function login(){try{await api('login',{method:'POST'})}catch(e){err.textContent=e.message}}
+async function refresh(){try{const c=(await api('chats')).chats;box.innerHTML='<button onclick="api(\'logout\',{method:\'POST\'})">Отключить</button><ul>'+c.map(x=>'<li><b>'+esc(x.name)+'</b>'+(x.unread?' ('+x.unread+')':'')+'<br><small>'+esc(x.lastText)+'</small></li>').join('')+'</ul>'}catch(e){err.textContent=e.message}}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+if(T)go();
+</script></html>

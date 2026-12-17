@@ -50,3 +50,70 @@ jobs:
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "$STATUS $GITHUB_SHA"
           auth=$(printf 'x-access-token:%s' "${{ github.token }}" | base64)
           git -c http.extraheader="AUTHORIZATION: basic $auth" push -qf "https://github.com/$GITHUB_REPOSITORY" ci-log-wa
+
+  simulators:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Bridge tests
+        working-directory: WhatsAppWatch/bridge
+        run: |
+          brew install ffmpeg
+          npm ci
+          npm test
+      - name: Start bridge in demo mode
+        working-directory: WhatsAppWatch/bridge
+        run: |
+          MODE=demo PORT=8787 BRIDGE_TOKEN=ci-demo-token-0123456789 nohup node src/server.js > "$RUNNER_TEMP/bridge.log" 2>&1 &
+          sleep 3; curl -sf http://127.0.0.1:8787/health
+      - name: Build for simulators
+        working-directory: WhatsAppWatch
+        run: |
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -project WhatsAppWatch.xcodeproj -scheme WAPhone -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath simbuild CODE_SIGNING_ALLOWED=NO build 2>&1 | tail -5
+      - name: Run on iPhone and Watch simulators
+        working-directory: WhatsAppWatch
+        run: |
+          mkdir -p out
+          xcrun simctl list devices available | grep -E "iPhone|Watch" | head -20
+          PHONE=$(xcrun simctl list devices available -j | python3 -c "import sys,json; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name']=='iPhone 16 Pro'))")
+          WATCH=$(xcrun simctl list devices available -j | python3 -c "import sys,json; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'watchOS' in k for x in v if 'Series 10' in x['name'] and '46' in x['name']))")
+          echo "phone=$PHONE watch=$WATCH"
+          xcrun simctl pair "$WATCH" "$PHONE" || true
+          xcrun simctl boot "$PHONE" || true
+          xcrun simctl boot "$WATCH" || true
+          xcrun simctl bootstatus "$PHONE" -b
+          xcrun simctl bootstatus "$WATCH" -b
+          xcrun simctl install "$PHONE" simbuild/Build/Products/Debug-iphonesimulator/WAPhone.app
+          xcrun simctl install "$WATCH" simbuild/Build/Products/Debug-watchsimulator/WAWatch.app
+          H="Authorization: Bearer ci-demo-token-0123456789"
+          # state 1: not connected yet
+          xcrun simctl launch "$WATCH" dev.testtask.wawatch.watchkitapp -WA_URL http://127.0.0.1:8787 -WA_TOKEN ci-demo-token-0123456789
+          xcrun simctl launch "$PHONE" dev.testtask.wawatch -WA_URL http://127.0.0.1:8787 -WA_TOKEN ci-demo-token-0123456789
+          sleep 8
+          xcrun simctl io "$PHONE" screenshot out/phone-1-disconnected.png
+          xcrun simctl io "$WATCH" screenshot out/watch-1-disconnected.png
+          (xcrun simctl io "$WATCH" recordVideo --codec h264 out/watch.mp4 &) ; (xcrun simctl io "$PHONE" recordVideo --codec h264 out/phone.mp4 &)
+          curl -sf -XPOST -H "$H" http://127.0.0.1:8787/api/login; sleep 6
+          xcrun simctl io "$PHONE" screenshot out/phone-2-qr.png
+          xcrun simctl io "$WATCH" screenshot out/watch-2-qr.png
+          curl -sf -XPOST -H "$H" http://127.0.0.1:8787/api/demo/confirm; sleep 8
+          xcrun simctl io "$PHONE" screenshot out/phone-3-connected.png
+          xcrun simctl io "$WATCH" screenshot out/watch-3-connected.png
+          # incoming message arrives live
+          curl -sf -XPOST -H "$H" -d '{"text":"проверка"}' http://127.0.0.1:8787/api/chats/79000000001%40s.whatsapp.net/text; sleep 6
+          xcrun simctl io "$PHONE" screenshot out/phone-4-feed.png
+          xcrun simctl io "$WATCH" screenshot out/watch-4-after-message.png
+          pkill -INT -f "simctl io" || true; sleep 3
+          cp "$RUNNER_TEMP/bridge.log" out/bridge.log || true
+          xcrun simctl spawn "$WATCH" log show --last 3m --predicate 'process == "WAWatch"' --style compact > out/watch.log 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator-screens
+          path: WhatsAppWatch/out
