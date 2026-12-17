@@ -23,10 +23,10 @@ jobs:
             brew install xcodegen &&
             xcodegen generate &&
             xcodebuild -project WhatsAppWatch.xcodeproj -scheme WAPhone -configuration Release \
-              -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+              -destination 'generic/platform=iOS' -derivedDataPath build \
               CODE_SIGNING_ALLOWED=NO build &&
             xcodebuild -project WhatsAppWatch.xcodeproj -scheme WAWatch -configuration Debug \
-              -sdk watchsimulator -destination 'generic/platform=watchOS Simulator' -derivedDataPath build-watch \
+              -destination 'generic/platform=watchOS Simulator' -derivedDataPath build-watch \
               CODE_SIGNING_ALLOWED=NO build &&
             mkdir Payload &&
             cp -R build/Build/Products/Release-iphoneos/WAPhone.app Payload/ &&
