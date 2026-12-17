@@ -61,17 +61,20 @@ jobs:
       - name: Bridge tests
         working-directory: WhatsAppWatch/bridge
         run: |
+          mkdir -p "$GITHUB_WORKSPACE/WhatsAppWatch/out"; exec > >(tee -a "$GITHUB_WORKSPACE/WhatsAppWatch/out/job.log") 2>&1; set -x
           brew install ffmpeg
           npm ci
           npm test
       - name: Start bridge in demo mode
         working-directory: WhatsAppWatch/bridge
         run: |
+          mkdir -p "$GITHUB_WORKSPACE/WhatsAppWatch/out"; exec > >(tee -a "$GITHUB_WORKSPACE/WhatsAppWatch/out/job.log") 2>&1; set -x
           MODE=demo PORT=8787 BRIDGE_TOKEN=ci-demo-token-0123456789 nohup node src/server.js > "$RUNNER_TEMP/bridge.log" 2>&1 &
           sleep 3; curl -sf http://127.0.0.1:8787/health
       - name: Build for simulators
         working-directory: WhatsAppWatch
         run: |
+          mkdir -p "$GITHUB_WORKSPACE/WhatsAppWatch/out"; exec > >(tee -a "$GITHUB_WORKSPACE/WhatsAppWatch/out/job.log") 2>&1; set -x
           brew install xcodegen
           xcodegen generate
           xcodebuild -project WhatsAppWatch.xcodeproj -scheme WAPhone -configuration Debug \
@@ -79,6 +82,7 @@ jobs:
       - name: Run on iPhone and Watch simulators
         working-directory: WhatsAppWatch
         run: |
+          mkdir -p "$GITHUB_WORKSPACE/WhatsAppWatch/out"; exec > >(tee -a "$GITHUB_WORKSPACE/WhatsAppWatch/out/job.log") 2>&1; set -x
           mkdir -p out
           xcrun simctl list devices available | grep -E "iPhone|Watch" | head -20
           PHONE=$(xcrun simctl list devices available -j | python3 -c "import sys,json; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name']=='iPhone 16 Pro'))")
