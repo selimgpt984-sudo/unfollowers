@@ -2,6 +2,7 @@ name: build
 on:
   push:
     branches: [main]
+    paths-ignore: ['WhatsAppWatch/**', '.github/workflows/build-wa.yml']
   workflow_dispatch:
 permissions:
   contents: write

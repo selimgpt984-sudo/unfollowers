@@ -1,0 +1,52 @@
+name: build-whatsapp-watch
+on:
+  push:
+    branches: [main]
+    paths: ['WhatsAppWatch/**', '.github/workflows/build-wa.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apple:
+    runs-on: macos-15
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: WhatsAppWatch
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test and build
+        run: |
+          set -o pipefail
+          {
+            (cd Core && swift test) &&
+            brew install xcodegen &&
+            xcodegen generate &&
+            xcodebuild -project WhatsAppWatch.xcodeproj -scheme WAPhone -configuration Release \
+              -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO build &&
+            xcodebuild -project WhatsAppWatch.xcodeproj -scheme WAWatch -configuration Debug \
+              -sdk watchsimulator -destination 'generic/platform=watchOS Simulator' -derivedDataPath build-watch \
+              CODE_SIGNING_ALLOWED=NO build &&
+            mkdir Payload &&
+            cp -R build/Build/Products/Release-iphoneos/WAPhone.app Payload/ &&
+            zip -qr WhatsAppWatch.ipa Payload
+          } 2>&1 | tee "$RUNNER_TEMP/build.log"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: WhatsAppWatch-ipa
+          path: WhatsAppWatch/WhatsAppWatch.ipa
+      - name: Report
+        if: always()
+        env:
+          STATUS: ${{ job.status }}
+        run: |
+          mkdir "$RUNNER_TEMP/report" && cd "$RUNNER_TEMP/report"
+          echo "$STATUS $GITHUB_SHA" > status.txt
+          tail -c 400000 "$RUNNER_TEMP/build.log" > build.log || true
+          git init -q -b ci-log-wa
+          git add .
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "$STATUS $GITHUB_SHA"
+          auth=$(printf 'x-access-token:%s' "${{ github.token }}" | base64)
+          git -c http.extraheader="AUTHORIZATION: basic $auth" push -qf "https://github.com/$GITHUB_REPOSITORY" ci-log-wa
