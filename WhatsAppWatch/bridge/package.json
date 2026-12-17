@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "type": "module",
   "private": true,
-  "scripts": { "start": "node src/server.js", "test": "node --test test/" },
+  "scripts": { "start": "node src/server.js", "test": "node --test test/*.test.js" },
   "dependencies": {
     "@whiskeysockets/baileys": "7.2.3",
     "pino": "^10.0.0",
