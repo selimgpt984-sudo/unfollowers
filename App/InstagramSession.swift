@@ -115,20 +115,6 @@ enum InstagramSession {
                                for: records.filter { $0.displayName.contains("instagram") })
     }
 
-    private static func request(_ url: URL, _ c: IGCredentials) -> URLRequest {
-        var r = URLRequest(url: url)
-        r.timeoutInterval = 30
-        // Send exactly the web view's cookies; otherwise URLSession mixes in its own.
-        r.httpShouldHandleCookies = false
-        r.setValue(c.cookieHeader, forHTTPHeaderField: "Cookie")
-        r.setValue(c.csrf, forHTTPHeaderField: "X-CSRFToken")
-        r.setValue(Instagram.appID, forHTTPHeaderField: "X-IG-App-ID")
-        r.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
-        r.setValue("https://www.instagram.com/", forHTTPHeaderField: "Referer")
-        r.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-        return r
-    }
-
     /// A refused request, with enough detail to tell which step failed. Contains no cookies.
     struct Failure: LocalizedError {
         let step: String
@@ -140,9 +126,8 @@ enum InstagramSession {
         }
     }
 
-    private static func get(_ url: URL, _ step: String, _ c: IGCredentials) async throws -> Data {
-        let (data, resp) = try await URLSession.shared.data(for: request(url, c))
-        let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+    private static func get(_ url: URL, _ step: String, _ page: InstagramPage) async throws -> Data {
+        let (status, data) = try await page.fetch(url)
         do { try Instagram.check(status: status, body: data) } catch {
             let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
             throw Failure(step: step, status: status, message: json?["message"] as? String ?? "", cause: error)
@@ -153,15 +138,69 @@ enum InstagramSession {
     /// Downloads the full follower list. Pauses between pages to stay below Instagram's rate limits.
     static func fetchFollowers(progress: @escaping @MainActor (Int, Int) -> Void) async throws -> (profile: Instagram.Profile, list: [Follower]) {
         guard let c = await InstagramSession.credentials() else { throw Instagram.APIError.notLoggedIn }
-        let profile = try Instagram.parseProfile(try await get(Instagram.profileURL(userID: c.userID), "профиль", c))
+        let web = await InstagramPage()
+        try await web.open()
+        let profile = try Instagram.parseProfile(try await get(Instagram.profileURL(userID: c.userID), "профиль", web))
         var got = 0
         let list = try await Instagram.loadAll { cursor in
             if cursor != nil { try await Task.sleep(nanoseconds: UInt64.random(in: 1_200_000_000...2_500_000_000)) }
-            let page = try Instagram.parseFollowersPage(try await get(Instagram.followersURL(userID: c.userID, maxID: cursor), "подписчики", c))
+            let page = try Instagram.parseFollowersPage(try await get(Instagram.followersURL(userID: c.userID, maxID: cursor), "подписчики", web))
             got += page.users.count
             await progress(got, profile.followers)
             return page
         }
         return (profile, list)
     }
+}
+
+/// An instagram.com page kept off screen. API calls run inside it as ordinary same-site requests,
+/// with the browser's own cookies and headers.
+@MainActor
+final class InstagramPage: NSObject, WKNavigationDelegate {
+    private let web = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+    private var waiting: CheckedContinuation<Void, Error>?
+
+    func open() async throws {
+        web.navigationDelegate = self
+        web.customUserAgent = InstagramSession.userAgent
+        var request = URLRequest(url: URL(string: "https://www.instagram.com/")!)
+        request.timeoutInterval = 30
+        try await withCheckedThrowingContinuation { c in
+            waiting = c
+            web.load(request)
+        }
+    }
+
+    func fetch(_ url: URL) async throws -> (Int, Data) {
+        let script = """
+        const id = document.documentElement.innerHTML.match(/"APP_ID":"(\\d+)"/);
+        const csrf = document.cookie.match(/csrftoken=([^;]+)/);
+        const stop = new AbortController();
+        setTimeout(() => stop.abort(), 30000);
+        const r = await fetch(path, {credentials: "include", signal: stop.signal, headers: {
+            "X-IG-App-ID": id ? id[1] : fallbackID,
+            "X-CSRFToken": csrf ? csrf[1] : "",
+            "X-Requested-With": "XMLHttpRequest"}});
+        return [r.status, await r.text()];
+        """
+        // Path and query exactly as built, including the trailing slash Instagram requires.
+        let parts = URLComponents(url: url, resolvingAgainstBaseURL: false)!
+        let path = parts.percentEncodedPath + (parts.percentEncodedQuery.map { "?" + $0 } ?? "")
+        let result = try await web.callAsyncJavaScript(script, arguments: ["path": path, "fallbackID": Instagram.appID],
+                                                       contentWorld: .defaultClient)
+        guard let pair = result as? [Any], pair.count == 2,
+              let status = pair[0] as? Int, let body = pair[1] as? String else {
+            throw Instagram.APIError.badResponse("пустой ответ страницы")
+        }
+        return (status, Data(body.utf8))
+    }
+
+    private func finish(_ error: Error?) {
+        guard let c = waiting else { return }
+        waiting = nil
+        if let error { c.resume(throwing: error) } else { c.resume() }
+    }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finish(nil) }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { finish(error) }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { finish(error) }
 }
