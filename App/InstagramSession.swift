@@ -4,14 +4,45 @@ import TrackerCore
 
 /// Login happens on instagram.com itself inside a web view: the app never sees the password.
 /// Only the session cookies are used afterwards, and they stay in the web view's own storage.
-struct LoginView: UIViewRepresentable {
+struct LoginView: View {
     let onLoggedIn: () -> Void
+    @State private var loading = true
+    @State private var failure: String?
+    @State private var attempt = 0
 
-    func makeCoordinator() -> Coordinator { Coordinator(onLoggedIn) }
+    var body: some View {
+        ZStack {
+            LoginWebView(onLoggedIn: onLoggedIn, loading: $loading, failure: $failure)
+                .id(attempt)
+            if let failure {
+                VStack(spacing: 12) {
+                    Text("Страница входа не загрузилась").font(.headline)
+                    Text(failure).font(.footnote).multilineTextAlignment(.center)
+                    Text("Проверьте интернет и VPN.").font(.footnote)
+                    Button("Повторить") { self.failure = nil; loading = true; attempt += 1 }
+                }
+                .padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12)).padding()
+            } else if loading {
+                ProgressView("Загрузка Instagram…")
+            }
+        }
+    }
+}
+
+private struct LoginWebView: UIViewRepresentable {
+    let onLoggedIn: () -> Void
+    @Binding var loading: Bool
+    @Binding var failure: String?
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onLoggedIn) { isLoading, message in loading = isLoading; failure = message }
+    }
 
     func makeUIView(context: Context) -> WKWebView {
         let web = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
         web.navigationDelegate = context.coordinator
+        // The default web view identifier has no Safari part, and Instagram may serve it a blank page.
+        web.customUserAgent = InstagramSession.userAgent
         context.coordinator.web = web
         // Instagram can sign in without loading a new page, so watch the cookies as well.
         web.configuration.websiteDataStore.httpCookieStore.add(context.coordinator)
@@ -24,9 +55,23 @@ struct LoginView: UIViewRepresentable {
         let onLoggedIn: () -> Void
         weak var web: WKWebView?
         private var done = false
-        init(_ f: @escaping () -> Void) { onLoggedIn = f }
+        let status: (Bool, String?) -> Void
+        init(_ f: @escaping () -> Void, status: @escaping (Bool, String?) -> Void) {
+            onLoggedIn = f
+            self.status = status
+        }
 
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { check() }
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { status(false, nil); check() }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            fail(error)
+        }
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { fail(error) }
+
+        private func fail(_ error: Error) {
+            // A cancelled load means another navigation replaced it, which is not a failure.
+            if (error as NSError).code != NSURLErrorCancelled { status(false, error.localizedDescription) }
+        }
 
         func cookiesDidChange(in cookieStore: WKHTTPCookieStore) { check() }
 
@@ -51,6 +96,8 @@ struct IGCredentials {
 }
 
 enum InstagramSession {
+    static let userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+
     static func credentials() async -> IGCredentials? {
         let all = await WKWebsiteDataStore.default().httpCookieStore.allCookies()
         let ig = all.filter { $0.domain.contains("instagram.com") }
@@ -76,8 +123,7 @@ enum InstagramSession {
         r.setValue(Instagram.appID, forHTTPHeaderField: "X-IG-App-ID")
         r.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
         r.setValue("https://www.instagram.com/", forHTTPHeaderField: "Referer")
-        r.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
-                   forHTTPHeaderField: "User-Agent")
+        r.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         return r
     }
 
