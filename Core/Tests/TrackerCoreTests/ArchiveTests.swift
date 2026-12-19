@@ -1,0 +1,37 @@
+import XCTest
+@testable import TrackerCore
+
+final class ArchiveTests: XCTestCase {
+    func zip(_ s: String) -> Data { Data(base64Encoded: s)! }
+    // Archives below were produced by Python's zipfile, not by the reader under test.
+    let good = "UEsDBBQAAAAIAABQlF3iaSwqegAAABQBAAA0AAAAY29ubmVjdGlvbnMvZm9sbG93ZXJzX2FuZF9mb2xsb3dpbmcvZm9sbG93ZXJzXzEuanNvbrXOzQqDMAzA8VcpOYtlV297DimSzU4DTZUmWw/iu1sFB+6+6498/NsFlDR4aAxAZYB9T9gFEu16VCzcusKiieJw9QXG5F/74qg6S2NtzrmmKIpDQq6fE9t7jLif/WB4Hz9OUGJfBnkueFvdWpn/hjymRHIp+cpvitsAUEsDBBQAAAAIAABQlF2sYuG0aAAAAIkAAAA0AAAAY29ubmVjdGlvbnMvZm9sbG93ZXJzX2FuZF9mb2xsb3dpbmcvZm9sbG93ZXJzXzIuanNvblXNPQqEMBAF4KvI1IvB1qtIkGGd1YGMK8nTFOLdjYKF7cf76XaCIgi1FdGnIpNBuQ+a0A8MLtz5wglR5/HtO01RfldxApbUOpdzrnVO4DGy1d+/uU0iX7Mbh/X+eABqUoK2FGwOf/gTUEsDBBQAAAAIAABQlF0YNs9djQAAABABAAAyAAAAY29ubmVjdGlvbnMvZm9sbG93ZXJzX2FuZF9mb2xsb3dpbmcvZm9sbG93aW5nLmpzb26ljksOgzAMBa+CskZE3XKVCkWmBLDkfBSbZoFyd0KrVm233Vl+4zfeVbIEgsHzipHNHIhCRr+ovrnuSlDI1lEtZEfVNool1dAQspgJBJ7Ymux8UqtI5F7rnHOHngWWBK67BafNpl8Vgs7WyMV6cSlDaZsPzwk4OyF8K4Y/1GNIyGfvHWh7SN6b31eGcgBQSwMEFAAAAAgAAFCUXSm7TA0EAAAAAgAAAEAAAABjb25uZWN0aW9ucy9mb2xsb3dlcnNfYW5kX2ZvbGxvd2luZy9mb2xsb3dlcnNfeW91X25vX2xvbmdlci5qc29ui44FAFBLAQIUAxQAAAAIAABQlF3iaSwqegAAABQBAAA0AAAAAAAAAAAAAACAAQAAAABjb25uZWN0aW9ucy9mb2xsb3dlcnNfYW5kX2ZvbGxvd2luZy9mb2xsb3dlcnNfMS5qc29uUEsBAhQDFAAAAAgAAFCUXaxi4bRoAAAAiQAAADQAAAAAAAAAAAAAAIABzAAAAGNvbm5lY3Rpb25zL2ZvbGxvd2Vyc19hbmRfZm9sbG93aW5nL2ZvbGxvd2Vyc18yLmpzb25QSwECFAMUAAAACAAAUJRdGDbPXY0AAAAQAQAAMgAAAAAAAAAAAAAAgAGGAQAAY29ubmVjdGlvbnMvZm9sbG93ZXJzX2FuZF9mb2xsb3dpbmcvZm9sbG93aW5nLmpzb25QSwECFAMUAAAACAAAUJRdKbtMDQQAAAACAAAAQAAAAAAAAAAAAAAAgAFjAgAAY29ubmVjdGlvbnMvZm9sbG93ZXJzX2FuZF9mb2xsb3dpbmcvZm9sbG93ZXJzX3lvdV9ub19sb25nZXIuanNvblBLBQYAAAAABAAEAJIBAADFAgAAAAA="
+    let stored = "UEsDBBQAAAAAAABQlF2JSx/YgwAAAIMAAAA0AAAAY29ubmVjdGlvbnMvZm9sbG93ZXJzX2FuZF9mb2xsb3dpbmcvZm9sbG93ZXJzXzEuanNvblt7InRpdGxlIjogIiIsICJtZWRpYV9saXN0X2RhdGEiOiBbXSwgInN0cmluZ19saXN0X2RhdGEiOiBbeyJocmVmIjogImh0dHBzOi8vd3d3Lmluc3RhZ3JhbS5jb20vYSIsICJ2YWx1ZSI6ICJhIiwgInRpbWVzdGFtcCI6IDF9XX1dUEsBAhQDFAAAAAAAAFCUXYlLH9iDAAAAgwAAADQAAAAAAAAAAAAAAIABAAAAAGNvbm5lY3Rpb25zL2ZvbGxvd2Vyc19hbmRfZm9sbG93aW5nL2ZvbGxvd2Vyc18xLmpzb25QSwUGAAAAAAEAAQBiAAAA1QAAAAAA"
+    let html = "UEsDBBQAAAAIAABQlF0fhxtgCwAAAA0AAAA0AAAAY29ubmVjdGlvbnMvZm9sbG93ZXJzX2FuZF9mb2xsb3dpbmcvZm9sbG93ZXJzXzEuaHRtbLPJKMnNsbPRB1MAUEsBAhQDFAAAAAgAAFCUXR+HG2ALAAAADQAAADQAAAAAAAAAAAAAAIABAAAAAGNvbm5lY3Rpb25zL2ZvbGxvd2Vyc19hbmRfZm9sbG93aW5nL2ZvbGxvd2Vyc18xLmh0bWxQSwUGAAAAAAEAAQBiAAAAXQAAAAAA"
+    let other = "UEsDBBQAAAAIAABQlF2DFtyMAwAAAAEAAAAKAAAAcmVhZG1lLnR4dKsAAFBLAQIUAxQAAAAIAABQlF2DFtyMAwAAAAEAAAAKAAAAAAAAAAAAAACAAQAAAAByZWFkbWUudHh0UEsFBgAAAAABAAEAOAAAACsAAAAAAA=="
+
+    func testReadsDeflatedExport() throws {
+        let s = try InstagramArchive.read(zip(good))
+        XCTAssertEqual(s.followers.map(\.id), ["anna", "boris", "vera"])
+        XCTAssertEqual(s.followers.first?.username, "Anna")
+        XCTAssertEqual(s.following, ["boris", "gleb"])
+        XCTAssertNotNil(s.date)
+    }
+    func testReadsStoredEntries() throws {
+        XCTAssertEqual(try InstagramArchive.read(zip(stored)).followers.map(\.id), ["a"])
+    }
+    func testRejectsWrongFiles() {
+        func check(_ d: Data, _ expected: InstagramArchive.ArchiveError) {
+            XCTAssertThrowsError(try InstagramArchive.read(d)) { XCTAssertEqual($0 as? InstagramArchive.ArchiveError, expected) }
+        }
+        check(Data("hello".utf8), .notZip)
+        check(Data(), .notZip)
+        check(zip(html), .htmlFormat)
+        check(zip(other), .noFollowers)
+    }
+    func testTruncatedArchiveDoesNotCrash() {
+        let d = zip(good)
+        for n in stride(from: 0, to: d.count, by: 7) {
+            XCTAssertThrowsError(try InstagramArchive.read(Data(d.prefix(n))))
+        }
+    }
+}

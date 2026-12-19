@@ -1,5 +1,6 @@
 import SwiftUI
 import Charts
+import UniformTypeIdentifiers
 import TrackerCore
 
 extension EventKind {
@@ -29,6 +30,9 @@ struct Bar: Identifiable {
 struct OverviewView: View {
     @EnvironmentObject var store: Store
     @State private var showLogin = false
+    @State private var showExport = false
+    @State private var showPicker = false
+    @State private var confirmErase = false
     var body: some View {
         NavigationStack {
             List {
@@ -46,6 +50,16 @@ struct OverviewView: View {
                         }
                     }
                 }
+                if !store.isDemo {
+                    Section("Архив Instagram (без ограничений)") {
+                        Button("1. Получить архив") { showExport = true }
+                        Button("2. Загрузить архив") { showPicker = true }
+                            .disabled(store.syncing)
+                        Text("В экспорте выберите только «Подписчики и подписки», формат JSON, период «всё время». Instagram готовит файл не сразу.")
+                            .font(.footnote)
+                    }
+                }
+                if let n = store.notice { Section { Text(n).foregroundStyle(.green) } }
                 if store.isDemo {
                     Section { Label("Демо-данные, это не ваш аккаунт", systemImage: "exclamationmark.triangle") }
                 }
@@ -76,11 +90,41 @@ struct OverviewView: View {
                         .frame(height: 220)
                     }
                 }
+                if !store.notFollowingBack.isEmpty {
+                    Section {
+                        NavigationLink("Не подписаны в ответ: \(store.notFollowingBack.count)") {
+                            List(store.notFollowingBack, id: \.self) { Text("@\($0)") }
+                                .navigationTitle("Не подписаны в ответ")
+                        }
+                    }
+                }
+                if !store.isDemo && !store.tracker.history.isEmpty {
+                    Section {
+                        Button("Стереть статистику", role: .destructive) { confirmErase = true }
+                            .disabled(store.syncing)
+                    }
+                }
                 Section {
                     Toggle("Демо-режим", isOn: Binding(get: { store.isDemo }, set: { store.setDemo($0) }))
                 }
             }
             .navigationTitle("Обзор")
+            .fileImporter(isPresented: $showPicker, allowedContentTypes: [.zip]) { result in
+                switch result {
+                case .success(let file): store.importArchive(file)
+                case .failure(let e): store.error = e.localizedDescription
+                }
+            }
+            .confirmationDialog("Стереть всю статистику?", isPresented: $confirmErase, titleVisibility: .visible) {
+                Button("Стереть", role: .destructive) { store.erase() }
+            }
+            .sheet(isPresented: $showExport) {
+                NavigationStack {
+                    ExportView { file in showExport = false; store.importArchive(file) }
+                        .navigationTitle("Экспорт из Instagram").navigationBarTitleDisplayMode(.inline)
+                        .toolbar { Button("Закрыть") { showExport = false } }
+                }
+            }
             .sheet(isPresented: $showLogin) {
                 NavigationStack {
                     LoginView { showLogin = false; store.loggedIn() }
