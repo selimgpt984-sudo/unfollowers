@@ -118,6 +118,8 @@ enum InstagramSession {
     private static func request(_ url: URL, _ c: IGCredentials) -> URLRequest {
         var r = URLRequest(url: url)
         r.timeoutInterval = 30
+        // Send exactly the web view's cookies; otherwise URLSession mixes in its own.
+        r.httpShouldHandleCookies = false
         r.setValue(c.cookieHeader, forHTTPHeaderField: "Cookie")
         r.setValue(c.csrf, forHTTPHeaderField: "X-CSRFToken")
         r.setValue(Instagram.appID, forHTTPHeaderField: "X-IG-App-ID")
@@ -127,20 +129,35 @@ enum InstagramSession {
         return r
     }
 
-    private static func get(_ url: URL, _ c: IGCredentials) async throws -> Data {
+    /// A refused request, with enough detail to tell which step failed. Contains no cookies.
+    struct Failure: LocalizedError {
+        let step: String
+        let status: Int
+        let message: String
+        let cause: Error
+        var errorDescription: String? {
+            "\(cause.localizedDescription)\n[\(step): HTTP \(status) \(message)]"
+        }
+    }
+
+    private static func get(_ url: URL, _ step: String, _ c: IGCredentials) async throws -> Data {
         let (data, resp) = try await URLSession.shared.data(for: request(url, c))
-        try Instagram.check(status: (resp as? HTTPURLResponse)?.statusCode ?? 0, body: data)
+        let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        do { try Instagram.check(status: status, body: data) } catch {
+            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+            throw Failure(step: step, status: status, message: json?["message"] as? String ?? "", cause: error)
+        }
         return data
     }
 
     /// Downloads the full follower list. Pauses between pages to stay below Instagram's rate limits.
     static func fetchFollowers(progress: @escaping @MainActor (Int, Int) -> Void) async throws -> (profile: Instagram.Profile, list: [Follower]) {
         guard let c = await InstagramSession.credentials() else { throw Instagram.APIError.notLoggedIn }
-        let profile = try Instagram.parseProfile(try await get(Instagram.profileURL(userID: c.userID), c))
+        let profile = try Instagram.parseProfile(try await get(Instagram.profileURL(userID: c.userID), "профиль", c))
         var got = 0
         let list = try await Instagram.loadAll { cursor in
             if cursor != nil { try await Task.sleep(nanoseconds: UInt64.random(in: 1_200_000_000...2_500_000_000)) }
-            let page = try Instagram.parseFollowersPage(try await get(Instagram.followersURL(userID: c.userID, maxID: cursor), c))
+            let page = try Instagram.parseFollowersPage(try await get(Instagram.followersURL(userID: c.userID, maxID: cursor), "подписчики", c))
             got += page.users.count
             await progress(got, profile.followers)
             return page

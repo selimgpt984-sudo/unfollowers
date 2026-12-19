@@ -42,7 +42,7 @@ public enum Instagram {
     }
 
     public static func profileURL(userID: String) -> URL {
-        URL(string: "https://i.instagram.com/api/v1/users/\(userID)/info/")!
+        URL(string: "https://www.instagram.com/api/v1/users/\(userID)/info/")!
     }
 
     /// Maps HTTP status and body to an error before any parsing.

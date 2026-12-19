@@ -56,7 +56,8 @@ final class Store: ObservableObject {
             case .outOfOrder: error = "Слишком частая проверка, попробуйте через минуту."
             }
         } catch {
-            if case Instagram.APIError.notLoggedIn = error { connected = false }
+            let cause = (error as? InstagramSession.Failure)?.cause ?? error
+            if case Instagram.APIError.notLoggedIn = cause { connected = false }
             self.error = error.localizedDescription
         }
     }
