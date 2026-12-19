@@ -198,7 +198,7 @@ struct PersonView: View {
             ForEach(Array(person.periods.enumerated()), id: \.offset) { i, period in
                 Section(i == 0 ? "Подписка" : "Возвращение \(i)") {
                     LabeledContent("Подписался", value: text(period.start) ?? "был до начала отслеживания")
-                    LabeledContent("Отписался", value: text(period.end) ?? "подписан до сих пор")
+                    LabeledContent("Отписка замечена", value: text(period.end) ?? "подписан до сих пор")
                     if let d = period.duration {
                         LabeledContent("Был подписан",
                                        value: Duration.seconds(d).formatted(.units(allowed: [.days, .hours, .minutes], width: .abbreviated)))

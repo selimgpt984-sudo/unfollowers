@@ -3,7 +3,11 @@ import Foundation
 public struct Follower: Codable, Hashable, Sendable {
     public let id: String
     public let username: String
-    public init(id: String, username: String) { self.id = id; self.username = username }
+    /// When this person followed, if the source says so (the archive does, syncing does not).
+    public let since: Date?
+    public init(id: String, username: String, since: Date? = nil) {
+        self.id = id; self.username = username; self.since = since
+    }
 }
 
 /// One stretch of being a follower. `start == nil`: was already following when tracking began.
@@ -69,14 +73,16 @@ public struct Tracker: Codable, Sendable {
             if var p = people[f.id] {
                 p.username = f.username
                 if !p.isFollowing {
-                    p.periods.append(Period(start: date, end: nil))
-                    events.append(Event(personID: f.id, kind: .returned, date: date))
+                    // A follow date older than the noticed unfollow cannot start a new period.
+                    let start = f.since.flatMap { s in s <= date && s > (p.periods.last?.end ?? s) ? s : nil } ?? date
+                    p.periods.append(Period(start: start, end: nil))
+                    events.append(Event(personID: f.id, kind: .returned, date: start))
                 }
                 people[f.id] = p
             } else {
-                people[f.id] = Person(id: f.id, username: f.username,
-                                      periods: [Period(start: isFirst ? nil : date, end: nil)])
-                if !isFirst { events.append(Event(personID: f.id, kind: .followed, date: date)) }
+                let start = f.since.map { min($0, date) } ?? (isFirst ? nil : date)
+                people[f.id] = Person(id: f.id, username: f.username, periods: [Period(start: start, end: nil)])
+                if !isFirst { events.append(Event(personID: f.id, kind: .followed, date: start ?? date)) }
             }
         }
         for (id, var p) in people where p.isFollowing && current[id] == nil {

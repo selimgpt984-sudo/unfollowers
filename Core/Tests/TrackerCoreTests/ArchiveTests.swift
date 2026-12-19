@@ -15,6 +15,19 @@ final class ArchiveTests: XCTestCase {
         XCTAssertEqual(s.followers.first?.username, "Anna")
         XCTAssertEqual(s.following, ["boris", "gleb"])
         XCTAssertNotNil(s.date)
+        XCTAssertEqual(s.followers.first?.since, Date(timeIntervalSince1970: 1))
+    }
+    func testFollowDateGivesTimeUntilUnfollow() throws {
+        let day = { (n: Double) in Date(timeIntervalSince1970: n * 86400) }
+        var t = Tracker()
+        try t.apply([Follower(id: "a", username: "a", since: day(1)), Follower(id: "b", username: "b")], expected: 2, at: day(10))
+        XCTAssertEqual(t.people["a"]?.periods.first?.start, day(1))
+        XCTAssertNil(t.people["b"]?.periods.first?.start)
+        try t.apply([], expected: 0, at: day(11))
+        XCTAssertEqual(t.people["a"]?.periods.first?.duration, 10 * 86400)
+        // The same old follow date after an unfollow must not produce overlapping periods.
+        try t.apply([Follower(id: "a", username: "a", since: day(1))], expected: 1, at: day(12))
+        XCTAssertEqual(t.people["a"]?.periods.last?.start, day(12))
     }
     func testReadsStoredEntries() throws {
         XCTAssertEqual(try InstagramArchive.read(zip(stored)).followers.map(\.id), ["a"])

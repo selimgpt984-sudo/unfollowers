@@ -37,21 +37,23 @@ public enum InstagramArchive {
             let isFollowing = file == "following.json"
             guard isFollowers || isFollowing else { continue }
             if file.hasSuffix(".html") { html = true; continue }
-            let names = try usernames(try ZipReader.data(e, in: zip),
+            let records = try records(try ZipReader.data(e, in: zip),
                                       key: isFollowers ? "relationships_followers" : "relationships_following")
             if isFollowers {
                 found = true
                 date = [date, e.date].compactMap { $0 }.max()
-                for n in names { followers[n.lowercased()] = Follower(id: n.lowercased(), username: n) }
+                for r in records {
+                    followers[r.name.lowercased()] = Follower(id: r.name.lowercased(), username: r.name, since: r.since)
+                }
             } else {
-                following.formUnion(names)
+                following.formUnion(records.map(\.name))
             }
         }
         guard found else { throw html ? ArchiveError.htmlFormat : ArchiveError.noFollowers }
         return Snapshot(followers: followers.values.sorted { $0.id < $1.id }, following: following.sorted(), date: date)
     }
 
-    static func usernames(_ json: Data, key: String) throws -> [String] {
+    static func records(_ json: Data, key: String) throws -> [(name: String, since: Date?)] {
         let root = try? JSONSerialization.jsonObject(with: json)
         guard let list = (root as? [[String: Any]]) ?? ((root as? [String: Any])?[key] as? [[String: Any]]) else {
             throw ArchiveError.damaged
@@ -60,7 +62,10 @@ public enum InstagramArchive {
             let first = (item["string_list_data"] as? [[String: Any]])?.first
             let href = (first?["href"] as? String).flatMap { URL(string: $0)?.lastPathComponent }
             for candidate in [first?["value"] as? String, item["title"] as? String, href] {
-                if let candidate, !candidate.isEmpty { return candidate }
+                if let candidate, !candidate.isEmpty {
+                    let seconds = (first?["timestamp"] as? NSNumber)?.doubleValue ?? 0
+                    return (candidate, seconds > 0 ? Date(timeIntervalSince1970: seconds) : nil)
+                }
             }
             throw ArchiveError.damaged
         }
