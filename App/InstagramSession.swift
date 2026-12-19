@@ -13,18 +13,22 @@ struct LoginView: UIViewRepresentable {
         let web = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
         web.navigationDelegate = context.coordinator
         context.coordinator.web = web
+        // Instagram can sign in without loading a new page, so watch the cookies as well.
+        web.configuration.websiteDataStore.httpCookieStore.add(context.coordinator)
         web.load(URLRequest(url: URL(string: "https://www.instagram.com/accounts/login/")!))
         return web
     }
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKHTTPCookieStoreObserver {
         let onLoggedIn: () -> Void
         weak var web: WKWebView?
         private var done = false
         init(_ f: @escaping () -> Void) { onLoggedIn = f }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { check() }
+
+        func cookiesDidChange(in cookieStore: WKHTTPCookieStore) { check() }
 
         private func check() {
             guard !done, let store = web?.configuration.websiteDataStore.httpCookieStore else { return }
