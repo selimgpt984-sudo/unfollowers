@@ -40,6 +40,7 @@ jobs:
           mkdir "$RUNNER_TEMP/report" && cd "$RUNNER_TEMP/report"
           echo "$STATUS $GITHUB_SHA" > status.txt
           tail -c 400000 "$RUNNER_TEMP/build.log" > build.log || true
+          cp "$GITHUB_WORKSPACE/Unfollowers.ipa" . || true
           git init -q -b ci-log
           git add .
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "$STATUS $GITHUB_SHA"
