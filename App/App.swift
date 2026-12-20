@@ -85,8 +85,30 @@ final class Store: ObservableObject {
         Task { await refreshConnection() }
     }
 
-    /// Signing in does not start a download: a request right after login looks suspicious to Instagram.
-    func loggedIn() { connected = true; error = nil; notice = "Вход выполнен. Сделайте полную проверку или сначала загрузите архив." }
+    /// Statistics start right after connecting, as the task asks. A short pause first:
+    /// a request in the same second as the login looks automated to Instagram.
+    func loggedIn() {
+        connected = true; error = nil
+        notice = "Вход выполнен. Первая загрузка подписчиков начнётся через 30 секунд, не закрывайте приложение."
+        Task {
+            try? await Task.sleep(nanoseconds: 30_000_000_000)
+            guard connected, !syncing else { return }
+            await sync(full: real.history.isEmpty || real.followersCount <= Self.fullLimit)
+        }
+    }
+
+    /// Accounts up to this size are fully checked automatically; bigger ones get the quick check.
+    private static let fullLimit = 2000
+    private static let autoInterval: TimeInterval = 12 * 3600
+
+    /// Called whenever the app comes to the screen: keeps the statistics going without a button.
+    func autoCheck() async {
+        guard connected, !syncing, !isDemo, !unreadable, blockedUntil == nil else { return }
+        let lastQuick = UserDefaults.standard.double(forKey: "igLastQuick")
+        let last = max(real.lastSync?.timeIntervalSince1970 ?? 0, lastQuick)
+        guard Date.now.timeIntervalSince1970 - last > Self.autoInterval else { return }
+        await sync(full: real.history.isEmpty || real.followersCount <= Self.fullLimit)
+    }
 
     func refreshConnection() async { connected = await InstagramSession.userID() != nil }
 
@@ -107,10 +129,8 @@ final class Store: ObservableObject {
     func sync(full: Bool = true) async {
         guard !syncing, !isDemo else { return }
         if unreadable { error = Self.unreadableText; return }
-        if !full && real.history.isEmpty {
-            error = "Сначала загрузите архив или сделайте полную проверку."
-            return
-        }
+        // A quick check needs something to compare with; without it, do the full one.
+        let full = full || real.history.isEmpty
         if let until = blockedUntil {
             error = "Instagram ограничил запросы. Следующая попытка после \(until.formatted(date: .abbreviated, time: .shortened))."
             return
@@ -139,6 +159,7 @@ final class Store: ObservableObject {
                 emptySeen = false
             } else {
                 let added = next.addNewest(list, at: .now)
+                UserDefaults.standard.set(Date.now.timeIntervalSince1970, forKey: "igLastQuick")
                 notice = added == 0 ? "Новых подписчиков нет." : "Новых подписчиков: \(added). Отписки видны только после полной проверки."
             }
             try JSONEncoder().encode(next).write(to: url, options: .atomic)
@@ -180,6 +201,7 @@ final class Store: ObservableObject {
 struct UnfollowersApp: App {
     @StateObject private var store = Store()
     @State private var tab = UserDefaults.standard.integer(forKey: "tab")
+    @Environment(\.scenePhase) private var phase
     var body: some Scene {
         WindowGroup {
             TabView(selection: $tab) {
@@ -188,6 +210,9 @@ struct UnfollowersApp: App {
                 PeopleView().tabItem { Label("Подписчики", systemImage: "person.2") }.tag(2)
             }
             .environmentObject(store)
+            .onChange(of: phase) { _, now in
+                if now == .active { Task { await store.autoCheck() } }
+            }
         }
     }
 }
