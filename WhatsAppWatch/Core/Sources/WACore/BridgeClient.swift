@@ -121,11 +121,17 @@ public struct BridgeClient: Sendable {
 
     // MARK: realtime
 
-    public var webSocketURL: URL {
+    /// The token travels in a header: an address with a token would end up in server logs.
+    public var webSocketRequest: URLRequest {
+        var r = URLRequest(url: webSocketURL)
+        r.setValue("Bearer \(config.token)", forHTTPHeaderField: "Authorization")
+        return r
+    }
+
+    var webSocketURL: URL {
         var c = URLComponents(url: config.baseURL, resolvingAgainstBaseURL: false)!
         c.scheme = (c.scheme == "https") ? "wss" : "ws"
         c.percentEncodedPath = (c.percentEncodedPath.hasSuffix("/") ? String(c.percentEncodedPath.dropLast()) : c.percentEncodedPath) + "/ws"
-        c.queryItems = [URLQueryItem(name: "token", value: config.token)]
         return c.url!
     }
 }

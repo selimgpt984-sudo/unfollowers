@@ -89,4 +89,22 @@ final class TrackerTests: XCTestCase {
         for k in EventKind.allCases { XCTAssertGreaterThan(t.count(k), 0) }
         XCTAssertEqual(t.history.count, 31)
     }
+
+    func testEmptyListNeedsConfirmation() throws {
+        let t0 = Date(timeIntervalSince1970: 1_700_000_000)
+        var t = Tracker()
+        try t.apply([Follower(id: "1", username: "a"), Follower(id: "2", username: "b")], at: t0)
+        XCTAssertThrowsError(try t.apply([], at: t0.addingTimeInterval(600))) {
+            XCTAssertEqual($0 as? SyncError, .suddenlyEmpty)
+        }
+        XCTAssertEqual(t.followersCount, 2)
+        XCTAssertTrue(t.events.isEmpty)
+        try t.apply([], emptyConfirmed: true, at: t0.addingTimeInterval(1200))
+        XCTAssertEqual(t.count(.unfollowed), 2)
+        // An account that never had followers is fine.
+        var none = Tracker()
+        try none.apply([], at: t0)
+        try none.apply([], at: t0.addingTimeInterval(600))
+        XCTAssertEqual(none.followersCount, 0)
+    }
 }

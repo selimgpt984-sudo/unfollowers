@@ -21,13 +21,13 @@ public struct BridgeEvents: Sendable {
     public init(client: BridgeClient) { self.client = client }
 
     public func stream() -> AsyncStream<BridgeEvent> {
-        let url = client.webSocketURL
+        let request = client.webSocketRequest
         let session = client.session
         return AsyncStream { cont in
             let task = Task {
                 var delay: UInt64 = 1
                 while !Task.isCancelled {
-                    let ws = session.webSocketTask(with: url)
+                    let ws = session.webSocketTask(with: request)
                     ws.resume()
                     let pinger = Task {
                         while !Task.isCancelled {

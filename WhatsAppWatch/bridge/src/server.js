@@ -1,6 +1,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
 import { WebSocketServer } from 'ws';
@@ -23,6 +24,9 @@ function loadEnv() {
 
 const JID = /^[\w.\-:]+@(s\.whatsapp\.net|g\.us|lid)$/;
 
+/** null for an address that cannot be parsed, such as "//". */
+function parseURL(req) { try { return new URL(req.url, 'http://x'); } catch { return null; } }
+
 class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 
 export function createApp({ mode, token, dataDir }) {
@@ -42,8 +46,13 @@ export function createApp({ mode, token, dataDir }) {
     req.on('error', reject);
   });
 
+  const same = s => {
+    const a = Buffer.from(s || ''), b = Buffer.from(token);
+    return a.length === b.length && timingSafeEqual(a, b);
+  };
+  // The query token is only for the browser page, which cannot set headers on <img> and WebSocket.
   const authed = (req, url) =>
-    (req.headers.authorization || '') === `Bearer ${token}` || url.searchParams.get('token') === token;
+    same((req.headers.authorization || '').replace(/^Bearer /, '')) || same(url.searchParams.get('token'));
 
   async function route(req, res, url) {
     const send = (code, obj) => {
@@ -87,7 +96,8 @@ export function createApp({ mode, token, dataDir }) {
     const m = p.match(/^\/api\/chats\/([^/]+)\/(messages|read|text|voice)$/);
     if (m) {
       needConnected();
-      const chatId = decodeURIComponent(m[1]);
+      let chatId;
+      try { chatId = decodeURIComponent(m[1]); } catch { throw new HttpError(400, 'bad chat id'); }
       if (!JID.test(chatId)) throw new HttpError(400, 'bad chat id');
       const kind = m[2];
       if (kind === 'messages' && req.method === 'GET') {
@@ -98,7 +108,7 @@ export function createApp({ mode, token, dataDir }) {
       if (kind === 'text' && req.method === 'POST') {
         let body;
         try { body = JSON.parse((await readBody(req, 20_000)).toString() || '{}'); } catch { throw new HttpError(400, 'bad JSON'); }
-        const text = typeof body.text === 'string' ? body.text.trim() : '';
+        const text = typeof body?.text === 'string' ? body.text.trim() : '';
         if (!text) throw new HttpError(400, 'empty text');
         if (text.length > 4096) throw new HttpError(400, 'text too long');
         return send(200, { message: await backend.sendText(chatId, text) });
@@ -117,8 +127,11 @@ export function createApp({ mode, token, dataDir }) {
   }
 
   const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url, 'http://x');
-    try { await route(req, res, url); }
+    try {
+      const url = parseURL(req);
+      if (!url) throw new HttpError(400, 'bad address');
+      await route(req, res, url);
+    }
     catch (e) {
       const status = e instanceof HttpError ? e.status : (e.message === 'not connected' ? 409 : 500);
       if (status === 500) console.error('error:', e);
@@ -127,14 +140,16 @@ export function createApp({ mode, token, dataDir }) {
     }
   });
 
-  const wss = new WebSocketServer({ noServer: true });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 });
   server.on('upgrade', (req, socket, head) => {
-    const url = new URL(req.url, 'http://x');
-    if (url.pathname !== '/ws' || !authed(req, url)) { socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n'); return socket.destroy(); }
+    socket.on('error', () => socket.destroy());
+    const url = parseURL(req);
+    if (!url || url.pathname !== '/ws' || !authed(req, url)) { socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n'); return socket.destroy(); }
     wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws));
   });
   const broadcast = obj => { const s = JSON.stringify(obj); for (const c of wss.clients) if (c.readyState === 1) c.send(s); };
   wss.on('connection', ws => {
+    ws.on('error', () => ws.terminate());   // a malformed frame must not stop the whole bridge
     const { qr, ...s } = backend.snapshot();
     ws.send(JSON.stringify({ type: 'status', ...s, hasQr: !!qr }));
     ws.isAlive = true; ws.on('pong', () => (ws.isAlive = true));

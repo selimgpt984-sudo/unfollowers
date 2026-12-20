@@ -75,7 +75,7 @@ export class LiveBackend extends EventEmitter {
         } else if (!this._stopping) {
           // Network drop, server restart request (515) and so on: reconnect, status shows it.
           this._set({ state: 'connecting', qr: null });
-          setTimeout(() => this._connect().catch(e => this._fail(e)), 2000);
+          setTimeout(() => !this._stopping && !this.sock && this._connect().catch(e => this._fail(e)), 2000);
         }
       }
     });

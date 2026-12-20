@@ -13,12 +13,21 @@ final class Store: ObservableObject {
 
     private let url = URL.documentsDirectory.appending(path: "tracker.json")
     private var real = Tracker()
+    /// The saved file exists but cannot be read; it must not be overwritten silently.
+    @Published private(set) var unreadable = false
+    private static let unreadableText = "Не удалось прочитать сохранённую статистику. Файл не тронут. Чтобы начать заново, нажмите «Стереть статистику»."
     /// Accounts the user follows; known only from the archive.
     @Published private(set) var following: [String] = UserDefaults.standard.stringArray(forKey: "igFollowing") ?? []
     @Published var notice: String?
 
     /// Statistics come either from syncing or from archives: their ids differ and must not be mixed.
     private var source: String? { UserDefaults.standard.string(forKey: "igSource") }
+
+    /// The previous attempt gave an empty list; a second one in a row is believed.
+    private var emptySeen: Bool {
+        get { UserDefaults.standard.bool(forKey: "igEmptySeen") }
+        set { UserDefaults.standard.set(newValue, forKey: "igEmptySeen") }
+    }
 
     var notFollowingBack: [String] {
         let followers = Set(tracker.people.values.filter(\.isFollowing).map { $0.username.lowercased() })
@@ -28,6 +37,7 @@ final class Store: ObservableObject {
     func importArchive(_ file: URL) {
         error = nil; notice = nil
         if isDemo { setDemo(false) }
+        if unreadable { error = Self.unreadableText; return }
         let scoped = file.startAccessingSecurityScopedResource()
         defer { if scoped { file.stopAccessingSecurityScopedResource() } }
         do {
@@ -37,11 +47,12 @@ final class Store: ObservableObject {
             }
             let snapshot = try InstagramArchive.read(Data(contentsOf: file, options: .mappedIfSafe))
             var next = real
-            try next.apply(snapshot.followers, at: min(snapshot.date ?? .now, .now))
+            try next.apply(snapshot.followers, emptyConfirmed: emptySeen, at: min(snapshot.date ?? .now, .now))
             try JSONEncoder().encode(next).write(to: url, options: .atomic)
             real = next; tracker = next; following = snapshot.following
             UserDefaults.standard.set(snapshot.following, forKey: "igFollowing")
             UserDefaults.standard.set("archive", forKey: "igSource")
+            emptySeen = false
             notice = "Архив загружен: подписчиков \(snapshot.followers.count)."
             if let first = snapshot.followers.compactMap(\.since).min() {
                 notice! += " Самая ранняя подписка: \(first.formatted(date: .abbreviated, time: .omitted)). Если подписчиков меньше, чем в Instagram, в экспорте был выбран не весь период: сотрите статистику и запросите «Всё время»."
@@ -50,6 +61,9 @@ final class Store: ObservableObject {
             error = "В этом архиве только \(got) подписчиков, а в прошлом было \(before). Похоже, выбран не весь период. Статистика не изменена."
         } catch SyncError.previousIncomplete {
             error = "Прошлый архив был неполным: в новом много людей, которые подписались раньше. Нажмите «Стереть статистику» и загрузите этот архив снова."
+        } catch SyncError.suddenlyEmpty {
+            emptySeen = true
+            error = "В архиве нет ни одного подписчика, а раньше они были. Статистика не изменена. Если это правда, загрузите архив ещё раз."
         } catch SyncError.outOfOrder {
             error = "Этот архив уже загружен или он старее предыдущего."
         } catch {
@@ -64,16 +78,18 @@ final class Store: ObservableObject {
             self.error = error.localizedDescription
             return
         }
-        for key in ["igAccount", "igUserID", "igFollowing", "igSource"] { UserDefaults.standard.removeObject(forKey: key) }
-        real = Tracker(); tracker = real; following = []; account = nil; error = nil; notice = nil
+        for key in ["igAccount", "igUserID", "igFollowing", "igSource", "igEmptySeen"] { UserDefaults.standard.removeObject(forKey: key) }
+        unreadable = false; real = Tracker(); tracker = real; following = []; account = nil; error = nil; notice = nil
     }
 
     init() {
         if FileManager.default.fileExists(atPath: url.path) {
             do { real = try JSONDecoder().decode(Tracker.self, from: Data(contentsOf: url)) }
-            catch { self.error = "Не удалось прочитать сохранённую статистику: \(error.localizedDescription)" }
+            catch { unreadable = true; self.error = Self.unreadableText }
         }
         tracker = real
+        // Launch arguments "-demo YES -tab 1" are used by the simulator run.
+        if UserDefaults.standard.bool(forKey: "demo") { setDemo(true) }
         Task { await refreshConnection() }
     }
 
@@ -97,6 +113,7 @@ final class Store: ObservableObject {
     /// Downloads the follower list and applies it. A failed or partial download changes nothing.
     func sync() async {
         guard !syncing, !isDemo else { return }
+        if unreadable { error = Self.unreadableText; return }
         if source == "archive" {
             error = "Статистика ведётся по архивам. Чтобы перейти на прямую загрузку, сначала сотрите её."
             return
@@ -116,18 +133,22 @@ final class Store: ObservableObject {
                 return
             }
             var next = real
-            try next.apply(list, at: .now)
+            try next.apply(list, emptyConfirmed: emptySeen, at: .now)
             try JSONEncoder().encode(next).write(to: url, options: .atomic)
             real = next
             UserDefaults.standard.set(userID, forKey: "igUserID")
             UserDefaults.standard.set(username, forKey: "igAccount")
             UserDefaults.standard.set("sync", forKey: "igSource")
+            emptySeen = false
             account = username
             if !isDemo { tracker = real }
         } catch let e as SyncError {
             switch e {
             case .incomplete(let got, let exp): error = "Список загрузился не полностью (\(got) из \(exp)). Статистика не изменена, попробуйте позже."
             case .previousIncomplete: error = "Прошлый список был неполным. Сотрите статистику и загрузите заново."
+            case .suddenlyEmpty:
+                emptySeen = true
+                error = "Instagram вернул пустой список, хотя подписчики были. Статистика не изменена. Если это правда, обновите ещё раз через несколько минут."
             case .outOfOrder: error = "Слишком частая проверка, попробуйте через минуту."
             }
         } catch {
@@ -153,12 +174,13 @@ final class Store: ObservableObject {
 @main
 struct UnfollowersApp: App {
     @StateObject private var store = Store()
+    @State private var tab = UserDefaults.standard.integer(forKey: "tab")
     var body: some Scene {
         WindowGroup {
-            TabView {
-                OverviewView().tabItem { Label("Обзор", systemImage: "chart.bar") }
-                EventsView().tabItem { Label("События", systemImage: "clock") }
-                PeopleView().tabItem { Label("Подписчики", systemImage: "person.2") }
+            TabView(selection: $tab) {
+                OverviewView().tabItem { Label("Обзор", systemImage: "chart.bar") }.tag(0)
+                EventsView().tabItem { Label("События", systemImage: "clock") }.tag(1)
+                PeopleView().tabItem { Label("Подписчики", systemImage: "person.2") }.tag(2)
             }
             .environmentObject(store)
         }

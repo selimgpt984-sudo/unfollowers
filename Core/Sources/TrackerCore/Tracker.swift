@@ -48,6 +48,8 @@ public enum SyncError: Error, Equatable {
     case outOfOrder
     /// Many "new" people followed long before the previous list, so that list was partial.
     case previousIncomplete
+    /// Nobody in the list although there were followers: more likely a glitch than everyone leaving.
+    case suddenlyEmpty
 }
 
 public struct Tracker: Codable, Sendable {
@@ -63,7 +65,7 @@ public struct Tracker: Codable, Sendable {
     /// Applies a full follower list. `expected` is the counter shown in the profile, if known;
     /// without it the list is compared with the previous one.
     /// Throws and changes nothing if the list looks partial.
-    public mutating func apply(_ list: [Follower], expected: Int? = nil, at date: Date) throws {
+    public mutating func apply(_ list: [Follower], expected: Int? = nil, emptyConfirmed: Bool = false, at date: Date) throws {
         if let last = lastSync, date <= last { throw SyncError.outOfOrder }
         let current = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, new in new })
         // The profile counter can lag or include deactivated accounts, so allow a small gap.
@@ -81,6 +83,7 @@ public struct Tracker: Codable, Sendable {
             }
             if stale.count > max(10, current.count / 5) { throw SyncError.previousIncomplete }
         }
+        if current.isEmpty, followersCount > 0, !emptyConfirmed { throw SyncError.suddenlyEmpty }
         let isFirst = history.isEmpty
         for f in current.values.sorted(by: { $0.id < $1.id }) {
             if var p = people[f.id] {

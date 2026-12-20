@@ -51,6 +51,7 @@ struct OverviewView: View {
                         } else {
                             Button("Подключить Instagram") { showLogin = true }
                             Text("Вход проходит на сайте Instagram. Приложение не видит ваш пароль.").font(.footnote)
+                            Text("Если Instagram просит код: сначала откройте официальное приложение Instagram, в уведомлениях о новом входе нажмите «Это я», затем введите код здесь. Подтверждайте только свой вход.").font(.footnote)
                         }
                     }
                 }
@@ -103,7 +104,7 @@ struct OverviewView: View {
                         Text("Список верен, только если архив запрошен за всё время.").font(.footnote)
                     }
                 }
-                if !store.isDemo && !store.tracker.history.isEmpty {
+                if !store.isDemo && (store.unreadable || !store.tracker.history.isEmpty) {
                     Section {
                         Button("Стереть статистику", role: .destructive) { confirmErase = true }
                             .disabled(store.syncing)
@@ -151,21 +152,23 @@ struct OverviewView: View {
 
 struct EventsView: View {
     @EnvironmentObject var store: Store
-    @State private var kind: EventKind = .unfollowed
+    @State private var kind: EventKind?   // nil shows everything
     var body: some View {
         NavigationStack {
             List {
                 Picker("Тип", selection: $kind) {
-                    ForEach(EventKind.allCases, id: \.self) { Text($0.title).tag($0) }
+                    Text("Все").tag(EventKind?.none)
+                    ForEach(EventKind.allCases, id: \.self) { Text($0.title).tag(EventKind?.some($0)) }
                 }
                 .pickerStyle(.segmented)
-                let events = store.tracker.events.filter { $0.kind == kind }.reversed()
+                let events = store.tracker.events.filter { kind == nil || $0.kind == kind }.reversed()
                 if events.isEmpty { Text("Пока пусто").foregroundStyle(.secondary) }
                 ForEach(Array(events)) { e in
                     if let p = store.tracker.people[e.personID] {
                         NavigationLink { PersonView(person: p) } label: {
                             VStack(alignment: .leading) {
                                 Text("@\(p.username)")
+                                Text(e.kind.title).font(.caption).foregroundStyle(e.kind.color)
                                 Text(e.date, format: .dateTime.day().month().year().hour().minute())
                                     .font(.caption).foregroundStyle(.secondary)
                             }

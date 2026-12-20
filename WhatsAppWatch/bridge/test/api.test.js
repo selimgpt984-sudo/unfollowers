@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import net from 'node:net';
 import { execFileSync } from 'node:child_process';
 import { WebSocket } from 'ws';
 import { createApp } from '../src/server.js';
@@ -96,6 +97,26 @@ test('voice: m4a from the watch is converted and accepted; garbage is rejected',
   assert.equal(bad.status, 400);
   const empty = await json(await call(`/api/chats/${ANNA}/voice`, { method: 'POST', body: Buffer.alloc(3) }));
   assert.equal(empty.status, 400);
+});
+
+const raw = (head, after) => new Promise(r => {
+  const s = net.connect(app.server.address().port, '127.0.0.1', () => s.write(head));
+  let got = '';
+  s.on('data', d => { got += d; if (after) { s.write(after); after = null; } });
+  s.on('error', () => {}); s.on('close', () => r(got));
+  setTimeout(() => s.destroy(), 500);
+});
+
+test('malformed requests do not stop the bridge', async () => {
+  const up = 'Connection: Upgrade\r\nUpgrade: websocket\r\n';
+  assert.match(await raw('GET // HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n'), /^HTTP\/1.1 400/);
+  assert.match(await raw(`GET // HTTP/1.1\r\nHost: x\r\n${up}\r\n`), /^HTTP\/1.1 401/);
+  const ws = `GET /ws HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer ${TOKEN}\r\n${up}`
+    + 'Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n';
+  assert.match(await raw(ws, Buffer.from([255, 255, 255, 255])), /^HTTP\/1.1 101/);
+  assert.equal((await call('/api/chats/%E0%A4%A/messages')).status, 400);
+  assert.equal((await call(`/api/chats/${ANNA}/text`, { method: 'POST', body: 'null' })).status, 400);
+  assert.equal((await call('/api/status')).status, 200);
 });
 
 test('logout disconnects and closes the chats again', async () => {

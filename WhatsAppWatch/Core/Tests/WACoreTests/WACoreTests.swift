@@ -64,8 +64,9 @@ final class WACoreTests: XCTestCase {
         XCTAssertNil(EventParser.parse(json(#"{"type":"message","chatId":"x"}"#)))
     }
     func testWebSocketURL() {
-        XCTAssertEqual(client().webSocketURL.absoluteString, "wss://wa.example.com/ws?token=secret-token")
-        XCTAssertEqual(client(base: "http://10.0.0.2:8787/").webSocketURL.absoluteString, "ws://10.0.0.2:8787/ws?token=secret-token")
+        XCTAssertEqual(client().webSocketURL.absoluteString, "wss://wa.example.com/ws")
+        XCTAssertEqual(client().webSocketRequest.value(forHTTPHeaderField: "Authorization"), "Bearer secret-token")
+        XCTAssertEqual(client(base: "http://10.0.0.2:8787/").webSocketURL.absoluteString, "ws://10.0.0.2:8787/ws")
     }
 
     // MARK: requests

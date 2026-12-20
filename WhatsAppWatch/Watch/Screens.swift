@@ -113,7 +113,7 @@ struct ChatView: View {
                     if let error { Text(error).font(.caption2).foregroundStyle(.red) }
                     TextField("Написать…", text: $draft).onSubmit(sendText).disabled(sending)
                     Button { Task { await toggleRecording() } } label: {
-                        Label(rec.recording ? "Стоп и отправить (\(rec.seconds) с)" : "Голосовое", systemImage: rec.recording ? "stop.circle.fill" : "mic.fill")
+                        Label(rec.full ? "Отправить (предел 1 мин)" : rec.recording ? "Стоп и отправить (\(rec.seconds) с)" : "Голосовое", systemImage: rec.recording ? "stop.circle.fill" : "mic.fill")
                     }
                     .tint(rec.recording ? .red : .green).disabled(sending).id("bottom")
                 }
@@ -122,6 +122,7 @@ struct ChatView: View {
         }
         .navigationTitle(title)
         .task(id: m.incoming?.msg.id) { await load() }
+        .onDisappear { _ = rec.stop() }   // leaving the chat cancels the recording
     }
 
     func load() async {
