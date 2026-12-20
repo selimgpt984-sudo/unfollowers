@@ -23,9 +23,13 @@ struct ConnectView: View {
     @EnvironmentObject var m: WatchModel
     var body: some View {
         ScrollView { VStack(spacing: 8) {
-            if m.status?.isDemo == true { Text("Демо-режим").font(.caption2).foregroundStyle(.orange) }
+            if m.status?.isDemo == true && m.qr == nil { Text("Демо-режим").font(.caption2).foregroundStyle(.orange) }
             if let q = m.qr, let img = UIImage(data: q) {
+                // The whole code must be visible at once, or a phone cannot scan it.
                 Image(uiImage: img).resizable().interpolation(.none).scaledToFit()
+                    .accessibilityIdentifier("qr")
+                    .containerRelativeFrame([.horizontal, .vertical])
+                if m.status?.isDemo == true { Text("Демо-режим: код ненастоящий").font(.caption2).foregroundStyle(.orange) }
                 Text("WhatsApp на телефоне → Связанные устройства → Привязка").font(.caption2).multilineTextAlignment(.center)
                 if m.status?.isDemo == true { Button("Демо: отсканировал") { Task { await m.demoConfirm() } } }
             } else {
@@ -34,7 +38,7 @@ struct ConnectView: View {
             }
             if let e = m.error { Text(e).font(.caption2).foregroundStyle(.red) }
         } }
-        .navigationTitle("Вход")
+        .navigationTitle(m.qr == nil ? "Вход" : "")
     }
 }
 

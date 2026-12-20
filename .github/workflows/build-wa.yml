@@ -116,6 +116,31 @@ jobs:
           pkill -INT -f "simctl io" || true; sleep 3
           cp "$RUNNER_TEMP/bridge.log" out/bridge.log || true
           xcrun simctl spawn "$WATCH" log show --last 3m --predicate 'process == "WAWatch"' --style compact > out/watch.log 2>&1 || true
+      - name: Tap through the watch app
+        working-directory: WhatsAppWatch
+        run: |
+          exec > >(tee -a out/uitest.log) 2>&1; set -x
+          WATCH=$(xcrun simctl list devices booted -j | python3 -c "import sys,json; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'watchOS' in k for x in v))")
+          curl -sf -XPOST -H "Authorization: Bearer ci-demo-token-0123456789" http://127.0.0.1:8787/api/logout
+          xcrun simctl privacy "$WATCH" grant microphone dev.testtask.wawatch.watchkitapp || true
+          xcrun simctl io "$WATCH" recordVideo --codec h264 --force out/watch-demo.mp4 & REC=$!
+          CODE=0
+          set -o pipefail
+          xcodebuild test -project WhatsAppWatch.xcodeproj -scheme WatchUITests -destination "id=$WATCH" \
+            -derivedDataPath uibuild -resultBundlePath ui.xcresult -parallel-testing-enabled NO \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO 2>&1 | grep -vE '^    (/|cd |builtin|export )' | tail -900 || CODE=$?
+          kill -INT $REC || true; sleep 5
+          xcrun xcresulttool export attachments --path ui.xcresult --output-path attach || true
+          python3 - <<'PY'
+          import json, shutil, pathlib
+          m = pathlib.Path('attach/manifest.json')
+          for t in (json.loads(m.read_text()) if m.exists() else []):
+              for a in t['attachments']:
+                  name = a['suggestedHumanReadableName'].split('_')[0]
+                  if a['exportedFileName'].endswith('.png'):
+                      shutil.copy('attach/' + a['exportedFileName'], f'out/ui-{name.removesuffix(".png")}.png')
+          PY
+          exit $CODE
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -128,7 +153,7 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/simreport" && cd "$RUNNER_TEMP/simreport"
           echo "$STATUS $GITHUB_SHA" > status.txt
-          cp WhatsAppWatch/out/*.png WhatsAppWatch/out/*.log . 2>/dev/null || cp "$GITHUB_WORKSPACE"/WhatsAppWatch/out/*.png "$GITHUB_WORKSPACE"/WhatsAppWatch/out/*.log . 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/WhatsAppWatch/out/*.{png,log,mp4} . || true
           git init -q -b ci-sim-wa
           git add .
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "$STATUS $GITHUB_SHA"

@@ -47,3 +47,27 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.testtask.wawatch.watchkitapp
         SWIFT_VERSION: "5.9"
+  WAWatchUITests:
+    type: bundle.ui-testing
+    platform: watchOS
+    sources: [WatchUITests]
+    dependencies:
+      - target: WAWatch
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.testtask.wawatch.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: WAWatch
+        SWIFT_VERSION: "5.9"
+schemes:
+  WAPhone:
+    build:
+      targets: {WAPhone: all}
+  WAWatch:
+    build:
+      targets: {WAWatch: all}
+  WatchUITests:
+    build:
+      targets: {WAWatch: all, WAWatchUITests: [test]}
+    test:
+      targets: [WAWatchUITests]

@@ -11,6 +11,14 @@ extension EventKind {
         case .returned: "Вернулись"
         }
     }
+    /// Fits a quarter of an iPhone screen.
+    var short: String {
+        switch self {
+        case .followed: "Новые"
+        case .unfollowed: "Ушли"
+        case .returned: "Вернулись"
+        }
+    }
     var color: Color {
         switch self {
         case .followed: .green
@@ -158,7 +166,7 @@ struct EventsView: View {
             List {
                 Picker("Тип", selection: $kind) {
                     Text("Все").tag(EventKind?.none)
-                    ForEach(EventKind.allCases, id: \.self) { Text($0.title).tag(EventKind?.some($0)) }
+                    ForEach(EventKind.allCases, id: \.self) { Text($0.short).tag(EventKind?.some($0)) }
                 }
                 .pickerStyle(.segmented)
                 let events = store.tracker.events.filter { kind == nil || $0.kind == kind }.reversed()
