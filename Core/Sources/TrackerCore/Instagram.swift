@@ -12,6 +12,7 @@ public enum Instagram {
         case checkpoint           // Instagram asks to confirm identity
         case badResponse(String)  // JSON is not what we expect
         case tooManyPages
+        case largeAccount(Int)    // automatic full load stopped: use the archive
 
         public var errorDescription: String? {
             switch self {
@@ -20,6 +21,7 @@ public enum Instagram {
             case .checkpoint: "Instagram просит подтвердить вход. Откройте официальное приложение Instagram, подтвердите вход и повторите."
             case .badResponse(let s): "Instagram вернул неожиданный ответ: \(s)"
             case .tooManyPages: "Список подписчиков слишком длинный для одной загрузки."
+            case .largeAccount(let n): "У аккаунта больше \(n) подписчиков. Для полной статистики загрузите архив Instagram. Пока приложение следит за последними подписчиками."
             }
         }
     }

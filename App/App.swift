@@ -70,7 +70,7 @@ final class Store: ObservableObject {
             self.error = error.localizedDescription
             return
         }
-        for key in ["igAccount", "igUserID", "igFollowing", "igEmptySeen"] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["igAccount", "igUserID", "igFollowing", "igEmptySeen", "igRecent", "igLastQuick"] { UserDefaults.standard.removeObject(forKey: key) }
         unreadable = false; real = Tracker(); tracker = real; following = []; account = nil; error = nil; notice = nil
     }
 
@@ -93,12 +93,12 @@ final class Store: ObservableObject {
         Task {
             try? await Task.sleep(nanoseconds: 30_000_000_000)
             guard connected, !syncing else { return }
-            await sync(full: real.history.isEmpty || real.followersCount <= Self.fullLimit)
+            await sync(full: shouldCheckFully, auto: true)
         }
     }
 
     /// Accounts up to this size are fully checked automatically; bigger ones get the quick check.
-    private static let fullLimit = 2000
+    static let fullLimit = 3000
     private static let autoInterval: TimeInterval = 12 * 3600
 
     /// Called whenever the app comes to the screen: keeps the statistics going without a button.
@@ -107,8 +107,24 @@ final class Store: ObservableObject {
         let lastQuick = UserDefaults.standard.double(forKey: "igLastQuick")
         let last = max(real.lastSync?.timeIntervalSince1970 ?? 0, lastQuick)
         guard Date.now.timeIntervalSince1970 - last > Self.autoInterval else { return }
-        await sync(full: real.history.isEmpty || real.followersCount <= Self.fullLimit)
+        await sync(full: shouldCheckFully, auto: true)
     }
+
+    /// The newest followers seen by the last check, newest first: the base for the next quick check.
+    private var recentWindow: [Follower] {
+        get { (UserDefaults.standard.data(forKey: "igRecent")).flatMap { try? JSONDecoder().decode([Follower].self, from: $0) } ?? [] }
+        set { UserDefaults.standard.set(try? JSONEncoder().encode(newValue), forKey: "igRecent") }
+    }
+    private static let windowSize = 100
+
+    /// Automatic checks: full for small accounts and for the very first load (its size is unknown yet);
+    /// large accounts, and those already known to be large, get the quick check.
+    private var shouldCheckFully: Bool {
+        real.history.isEmpty ? recentWindow.isEmpty : real.followersCount <= Self.fullLimit
+    }
+
+    /// Large accounts without an archive are followed through their newest followers.
+    var watchingRecentOnly: Bool { real.history.isEmpty && !recentWindow.isEmpty }
 
     func refreshConnection() async { connected = await InstagramSession.userID() != nil }
 
@@ -126,11 +142,12 @@ final class Store: ObservableObject {
 
     /// Downloads the follower list and applies it. A failed or partial download changes nothing.
     /// A quick check reads only the newest followers: it finds new ones, not unfollows.
-    func sync(full: Bool = true) async {
+    /// `auto`: started by the app, not by a button. Such a full load stops on large accounts.
+    func sync(full: Bool = true, auto: Bool = false) async {
         guard !syncing, !isDemo else { return }
         if unreadable { error = Self.unreadableText; return }
         // A quick check needs something to compare with; without it, do the full one.
-        let full = full || real.history.isEmpty
+        let full = full || (!auto && real.history.isEmpty && recentWindow.isEmpty)
         if let until = blockedUntil {
             error = "Instagram ограничил запросы. Следующая попытка после \(until.formatted(date: .abbreviated, time: .shortened))."
             return
@@ -146,7 +163,8 @@ final class Store: ObservableObject {
             if extra != .invalid { UIApplication.shared.endBackgroundTask(extra) }
         }
         do {
-            let (userID, username, list) = try await InstagramSession.fetchFollowers(firstPages: full ? nil : 2) { [weak self] got in
+            let (userID, username, list) = try await InstagramSession.fetchFollowers(firstPages: full ? nil : 2,
+                                                                                  stopAbove: full && auto && real.history.isEmpty ? Self.fullLimit : nil) { [weak self] got in
                 self?.progress = "Загружено \(got). Не сворачивайте приложение"
             }
             if let old = UserDefaults.standard.string(forKey: "igUserID"), old != userID, !real.history.isEmpty {
@@ -154,15 +172,19 @@ final class Store: ObservableObject {
                 return
             }
             var next = real
+            let window = Array(list.prefix(Self.windowSize))
             if full {
                 try next.apply(list, emptyConfirmed: emptySeen, at: .now)
                 emptySeen = false
             } else {
-                let added = next.addNewest(list, at: .now)
+                let first = recentWindow.isEmpty
+                let r = next.applyRecent(previous: recentWindow, current: window, at: .now)
                 UserDefaults.standard.set(Date.now.timeIntervalSince1970, forKey: "igLastQuick")
-                notice = added == 0 ? "Новых подписчиков нет." : "Новых подписчиков: \(added). Отписки видны только после полной проверки."
+                notice = first ? "Последние \(window.count) подписчиков сохранены. Изменения среди них будут видны со следующей проверки."
+                    : "Среди последних подписчиков: подписались \(r.added), отписались \(r.left). Отписки давних подписчиков видны после полной проверки или нового архива."
             }
             try JSONEncoder().encode(next).write(to: url, options: .atomic)
+            recentWindow = window
             real = next
             UserDefaults.standard.set(userID, forKey: "igUserID")
             UserDefaults.standard.set(username, forKey: "igAccount")
@@ -180,6 +202,13 @@ final class Store: ObservableObject {
         } catch {
             let cause = (error as? InstagramSession.Failure)?.cause ?? error
             if case Instagram.APIError.notLoggedIn = cause { connected = false }
+            if case Instagram.APIError.largeAccount = cause {
+                // Nothing was applied; follow the newest followers instead, right away.
+                syncing = false
+                await sync(full: false, auto: true)
+                notice = error.localizedDescription + (notice.map { "\n" + $0 } ?? "")
+                return
+            }
             if case Instagram.APIError.rateLimited = cause {
                 let until = Date.now.addingTimeInterval(Self.cooldown)
                 UserDefaults.standard.set(until.timeIntervalSince1970, forKey: "igBlockedUntil")

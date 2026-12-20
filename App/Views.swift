@@ -51,10 +51,14 @@ struct OverviewView: View {
                             if store.syncing {
                                 Text(store.progress ?? "Загрузка…").foregroundStyle(.secondary)
                             } else {
-                                Button("Быстрая проверка: новые подписчики") { Task { await store.sync(full: false) } }
+                                Button("Быстрая проверка: последние подписчики") { Task { await store.sync(full: false) } }
                                     
                                 Button("Полная проверка: отписки") { Task { await store.sync() } }
-                                Text("Статистика обновляется сама при открытии приложения, не чаще раза в 12 часов: до 2000 подписчиков полной проверкой, на больших аккаунтах быстрой. Полная проверка загружает весь список, держите приложение открытым. Для большого аккаунта сначала загрузите архив: проверки продолжат его статистику.")
+                                if store.watchingRecentOnly {
+                                    Text("Большой аккаунт: приложение следит за последними \(100) подписчиками. Для полной статистики загрузите архив.")
+                                        .font(.footnote).foregroundStyle(.orange)
+                                }
+                                Text("Статистика обновляется сама при открытии приложения, не чаще раза в 12 часов: до 3000 подписчиков полной проверкой, на больших аккаунтах проверяются последние подписчики. Полная проверка загружает весь список, держите приложение открытым. Для большого аккаунта сначала загрузите архив: проверки продолжат его статистику.")
                                     .font(.footnote)
                             }
                             if let until = store.blockedUntil {
@@ -84,11 +88,13 @@ struct OverviewView: View {
                     Section { Label("Демо-данные, это не ваш аккаунт", systemImage: "exclamationmark.triangle") }
                 }
                 if let e = store.error { Section { Text(e).foregroundStyle(.red) } }
-                if store.tracker.history.isEmpty {
+                if store.tracker.history.isEmpty && store.tracker.events.isEmpty && !store.watchingRecentOnly {
                     Section { Text("Данных пока нет. Загрузите архив или подключите Instagram и сделайте полную проверку. Можно включить демо-режим. Статистика начинается с первой загрузки.") }
                 } else {
                     Section("Итого") {
-                        LabeledContent("Подписчиков сейчас", value: "\(store.tracker.followersCount)")
+                        if !store.tracker.history.isEmpty {
+                            LabeledContent("Подписчиков сейчас", value: "\(store.tracker.followersCount)")
+                        }
                         ForEach(EventKind.allCases, id: \.self) {
                             LabeledContent($0.title, value: "\(store.tracker.count($0))")
                         }

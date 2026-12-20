@@ -87,6 +87,47 @@ public struct Tracker: Codable, Sendable {
         return added
     }
 
+    /// Compares two windows from the start of the list (newest followers first).
+    /// Everyone who followed after the deepest person present in both windows must be in the new one,
+    /// so a person above that point who is missing has left. With no overlap only newcomers are known.
+    /// Relies on Instagram ordering the list by follow time, which is observed, not documented.
+    public static func recentChanges(previous: [String], current: [String]) -> (new: [String], left: [String]) {
+        let now = Set(current), before = Set(previous)
+        guard let deepest = previous.lastIndex(where: now.contains),
+              let anchor = current.firstIndex(of: previous[deepest]) else {
+            return (current.filter { !before.contains($0) }, [])
+        }
+        return (current[..<anchor].filter { !before.contains($0) }, previous[..<deepest].filter { !now.contains($0) })
+    }
+
+    /// Applies a window of the newest followers. The first window only records people, without events.
+    /// Returns how many followed and how many left.
+    @discardableResult
+    public mutating func applyRecent(previous: [Follower], current: [Follower], at date: Date) -> (added: Int, left: Int) {
+        var next = self
+        let cur = next.link(current), prev = next.link(previous)
+        guard !prev.isEmpty else {
+            for f in cur where next.people[f.id] == nil { next.add(f, at: date, isFirst: true) }
+            self = next
+            return (0, 0)
+        }
+        let change = Self.recentChanges(previous: prev.map(\.id), current: cur.map(\.id))
+        let byID = Dictionary(cur.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var added = 0, left = 0
+        for id in change.new {
+            guard let f = byID[id], !(next.people[id]?.isFollowing ?? false) else { continue }
+            next.add(f, at: date, isFirst: false); added += 1
+        }
+        for id in change.left {
+            guard var p = next.people[id], p.isFollowing else { continue }
+            p.periods[p.periods.count - 1].end = date
+            next.people[id] = p
+            next.events.append(Event(personID: id, kind: .unfollowed, date: date)); left += 1
+        }
+        self = next
+        return (added, left)
+    }
+
     private static func isNumeric(_ id: String) -> Bool { !id.isEmpty && id.allSatisfy(\.isASCII) && id.allSatisfy(\.isNumber) }
 
     /// The archive knows people by username, a direct download by numeric id. When a newcomer's
