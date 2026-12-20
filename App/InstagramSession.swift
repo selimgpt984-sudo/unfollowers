@@ -41,20 +41,34 @@ private struct LoginWebView: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let web = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
         web.navigationDelegate = context.coordinator
+        web.uiDelegate = context.coordinator
         // The default web view identifier has no Safari part, and Instagram may serve it a blank page.
         web.customUserAgent = InstagramSession.userAgent
         context.coordinator.web = web
         // Instagram can sign in without loading a new page, so watch the cookies as well.
         web.configuration.websiteDataStore.httpCookieStore.add(context.coordinator)
+        context.coordinator.watchURL(of: web)
         web.load(URLRequest(url: URL(string: "https://www.instagram.com/accounts/login/")!))
         return web
     }
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
-    final class Coordinator: NSObject, WKNavigationDelegate, WKHTTPCookieStoreObserver {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKHTTPCookieStoreObserver {
         let onLoggedIn: () -> Void
         weak var web: WKWebView?
         private var done = false
+        private var urlWatch: NSKeyValueObservation?
+
+        func watchURL(of web: WKWebView) {
+            urlWatch = web.observe(\.url) { [weak self] _, _ in DispatchQueue.main.async { self?.check() } }
+        }
+
+        // Links such as "Forgot password" may ask for a new window; open them in the same view.
+        func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                     for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+            webView.load(action.request)
+            return nil
+        }
         let status: (Bool, String?) -> Void
         init(_ f: @escaping () -> Void, status: @escaping (Bool, String?) -> Void) {
             onLoggedIn = f
@@ -78,7 +92,9 @@ private struct LoginWebView: UIViewRepresentable {
         private func check() {
             guard !done, let store = web?.configuration.websiteDataStore.httpCookieStore else { return }
             store.getAllCookies { [weak self] cookies in
-                guard let self, !self.done else { return }
+                // The session cookie can appear while Instagram still shows a code or a security check.
+                guard let self, !self.done, let path = self.web?.url?.path,
+                      !InstagramPage.isLogin(path), !InstagramPage.isChallenge(path) else { return }
                 let names = Set(cookies.filter { $0.domain.contains("instagram.com") }.map(\.name))
                 if names.contains("sessionid"), names.contains("ds_user_id") {
                     self.done = true
@@ -89,23 +105,14 @@ private struct LoginWebView: UIViewRepresentable {
     }
 }
 
-struct IGCredentials {
-    let userID: String
-    let csrf: String
-    let cookieHeader: String
-}
-
 enum InstagramSession {
     static let userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
 
-    static func credentials() async -> IGCredentials? {
-        let all = await WKWebsiteDataStore.default().httpCookieStore.allCookies()
-        let ig = all.filter { $0.domain.contains("instagram.com") }
-        guard let uid = ig.first(where: { $0.name == "ds_user_id" })?.value,
-              ig.contains(where: { $0.name == "sessionid" }) else { return nil }
-        let csrf = ig.first(where: { $0.name == "csrftoken" })?.value ?? ""
-        let header = ig.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
-        return IGCredentials(userID: uid, csrf: csrf, cookieHeader: header)
+    /// The numeric id of the signed-in account, or nil when there is no session.
+    static func userID() async -> String? {
+        let ig = await WKWebsiteDataStore.default().httpCookieStore.allCookies().filter { $0.domain.contains("instagram.com") }
+        guard ig.contains(where: { $0.name == "sessionid" }) else { return nil }
+        return ig.first(where: { $0.name == "ds_user_id" })?.value
     }
 
     static func logout() async {
@@ -127,29 +134,37 @@ enum InstagramSession {
     }
 
     private static func get(_ url: URL, _ step: String, _ page: InstagramPage) async throws -> Data {
-        let (status, data) = try await page.fetch(url)
-        do { try Instagram.check(status: status, body: data) } catch {
-            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-            throw Failure(step: step, status: status, message: json?["message"] as? String ?? "", cause: error)
+        let r = try await page.fetch(url)
+        do {
+            try Instagram.check(status: r.status, body: r.data)
+            if InstagramPage.isLogin(r.path) { throw Instagram.APIError.notLoggedIn }
+            if InstagramPage.isChallenge(r.path) { throw Instagram.APIError.checkpoint }
+        } catch {
+            // Say what answered: after a redirect the status belongs to another page.
+            let json = try? JSONSerialization.jsonObject(with: r.data) as? [String: Any]
+            var note = json?["message"] as? String ?? (r.data.isEmpty ? "пустой ответ" : json == nil ? "не JSON" : "")
+            if r.path != url.path(percentEncoded: true) { note += ", ответила страница \(r.path)" }
+            throw Failure(step: step, status: r.status, message: note, cause: error)
         }
-        return data
+        return r.data
     }
 
     /// Downloads the full follower list. Pauses between pages to stay below Instagram's rate limits.
-    static func fetchFollowers(progress: @escaping @MainActor (Int, Int) -> Void) async throws -> (profile: Instagram.Profile, list: [Follower]) {
-        guard let c = await InstagramSession.credentials() else { throw Instagram.APIError.notLoggedIn }
+    /// `username` is nil when the page does not show it.
+    static func fetchFollowers(progress: @escaping @MainActor (Int) -> Void) async throws -> (userID: String, username: String?, list: [Follower]) {
+        guard let id = await userID() else { throw Instagram.APIError.notLoggedIn }
         let web = await InstagramPage()
         try await web.open()
-        let profile = try Instagram.parseProfile(try await get(Instagram.profileURL(userID: c.userID), "профиль", web))
+        let username = await web.username(of: id)
         var got = 0
         let list = try await Instagram.loadAll { cursor in
             if cursor != nil { try await Task.sleep(nanoseconds: UInt64.random(in: 1_200_000_000...2_500_000_000)) }
-            let page = try Instagram.parseFollowersPage(try await get(Instagram.followersURL(userID: c.userID, maxID: cursor), "подписчики", web))
+            let page = try Instagram.parseFollowersPage(try await get(Instagram.followersURL(userID: id, maxID: cursor), "подписчики", web))
             got += page.users.count
-            await progress(got, profile.followers)
+            await progress(got)
             return page
         }
-        return (profile, list)
+        return (id, username, list)
     }
 }
 
@@ -169,9 +184,36 @@ final class InstagramPage: NSObject, WKNavigationDelegate {
             waiting = c
             web.load(request)
         }
+        // Instagram may send a signed-out or flagged session elsewhere; no API call is needed to see that.
+        let path = web.url?.path ?? ""
+        if Self.isLogin(path) { throw Instagram.APIError.notLoggedIn }
+        if Self.isChallenge(path) { throw Instagram.APIError.checkpoint }
     }
 
-    func fetch(_ url: URL) async throws -> (Int, Data) {
+    nonisolated static func isLogin(_ path: String) -> Bool { path.hasPrefix("/accounts/login") }
+    nonisolated static func isChallenge(_ path: String) -> Bool {
+        path.hasPrefix("/challenge") || path.hasPrefix("/auth_platform") || path.hasPrefix("/accounts/suspended")
+    }
+
+    /// The name the page gives for this exact id, if any.
+    func username(of id: String) async -> String? {
+        let script = """
+        const html = document.documentElement.innerHTML;
+        const m = html.match(new RegExp('"(?:id|pk)":"' + id + '"[^{}]*?"username":"([\\\\w.]+)"'))
+            || html.match(new RegExp('"username":"([\\\\w.]+)"[^{}]*?"(?:id|pk)":"' + id + '"'));
+        return m ? m[1] : null;
+        """
+        return (try? await web.callAsyncJavaScript(script, arguments: ["id": id], contentWorld: .defaultClient)) as? String
+    }
+
+    struct Response {
+        let status: Int
+        let data: Data
+        /// Path that finally answered, after redirects.
+        let path: String
+    }
+
+    func fetch(_ url: URL) async throws -> Response {
         let script = """
         const id = document.documentElement.innerHTML.match(/"APP_ID":"(\\d+)"/);
         const csrf = document.cookie.match(/csrftoken=([^;]+)/);
@@ -181,24 +223,27 @@ final class InstagramPage: NSObject, WKNavigationDelegate {
             "X-IG-App-ID": id ? id[1] : fallbackID,
             "X-CSRFToken": csrf ? csrf[1] : "",
             "X-Requested-With": "XMLHttpRequest"}});
-        return [r.status, await r.text()];
+        return [r.status, await r.text(), new URL(r.url).pathname];
         """
         // Path and query exactly as built, including the trailing slash Instagram requires.
-        let parts = URLComponents(url: url, resolvingAgainstBaseURL: false)!
-        let path = parts.percentEncodedPath + (parts.percentEncodedQuery.map { "?" + $0 } ?? "")
+        let address = URLComponents(url: url, resolvingAgainstBaseURL: false)!
+        let path = address.percentEncodedPath + (address.percentEncodedQuery.map { "?" + $0 } ?? "")
         let result = try await web.callAsyncJavaScript(script, arguments: ["path": path, "fallbackID": Instagram.appID],
                                                        contentWorld: .defaultClient)
-        guard let pair = result as? [Any], pair.count == 2,
-              let status = pair[0] as? Int, let body = pair[1] as? String else {
+        guard let parts = result as? [Any], parts.count == 3,
+              let status = parts[0] as? Int, let body = parts[1] as? String, let final = parts[2] as? String else {
             throw Instagram.APIError.badResponse("пустой ответ страницы")
         }
-        return (status, Data(body.utf8))
+        return Response(status: status, data: Data(body.utf8), path: final)
     }
 
     private func finish(_ error: Error?) {
         guard let c = waiting else { return }
         waiting = nil
         if let error { c.resume(throwing: error) } else { c.resume() }
+    }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        finish(Instagram.APIError.badResponse("страница закрылась из-за нехватки памяти"))
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finish(nil) }
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { finish(error) }

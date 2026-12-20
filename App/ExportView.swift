@@ -4,7 +4,7 @@ import WebKit
 /// Instagram's own data export page. The user requests and downloads the archive there;
 /// a downloaded ZIP is handed to the app. Nothing on the page is clicked automatically.
 struct ExportView: UIViewRepresentable {
-    let onArchive: (URL) -> Void
+    let onArchive: (Result<URL, Error>) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(onArchive) }
 
@@ -19,9 +19,9 @@ struct ExportView: UIViewRepresentable {
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
-        let onArchive: (URL) -> Void
+        let onArchive: (Result<URL, Error>) -> Void
         private var target: URL?
-        init(_ f: @escaping (URL) -> Void) { onArchive = f }
+        init(_ f: @escaping (Result<URL, Error>) -> Void) { onArchive = f }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
@@ -52,7 +52,10 @@ struct ExportView: UIViewRepresentable {
             completionHandler(file)
         }
         func downloadDidFinish(_ download: WKDownload) {
-            if let target { onArchive(target) }
+            if let target { onArchive(.success(target)) }
+        }
+        func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+            onArchive(.failure(error))
         }
     }
 }

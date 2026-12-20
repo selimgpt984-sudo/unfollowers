@@ -46,6 +46,8 @@ public struct CountPoint: Codable, Hashable, Sendable {
 public enum SyncError: Error, Equatable {
     case incomplete(got: Int, expected: Int)
     case outOfOrder
+    /// Many "new" people followed long before the previous list, so that list was partial.
+    case previousIncomplete
 }
 
 public struct Tracker: Codable, Sendable {
@@ -58,15 +60,26 @@ public struct Tracker: Codable, Sendable {
     public var lastSync: Date? { history.last?.date }
     public var followersCount: Int { history.last?.count ?? 0 }
 
-    /// Applies a full follower list. `expected` is the counter shown in the profile.
+    /// Applies a full follower list. `expected` is the counter shown in the profile, if known;
+    /// without it the list is compared with the previous one.
     /// Throws and changes nothing if the list looks partial.
-    public mutating func apply(_ list: [Follower], expected: Int, at date: Date) throws {
+    public mutating func apply(_ list: [Follower], expected: Int? = nil, at date: Date) throws {
         if let last = lastSync, date <= last { throw SyncError.outOfOrder }
         let current = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, new in new })
         // The profile counter can lag or include deactivated accounts, so allow a small gap.
-        let tolerance = expected < 20 ? 0 : max(2, expected / 50)
-        guard current.count >= expected - tolerance else {
-            throw SyncError.incomplete(got: current.count, expected: expected)
+        if let expected {
+            let tolerance = expected < 20 ? 0 : max(2, expected / 50)
+            guard current.count >= expected - tolerance else {
+                throw SyncError.incomplete(got: current.count, expected: expected)
+            }
+        } else if followersCount - current.count > max(10, followersCount / 5) {
+            throw SyncError.incomplete(got: current.count, expected: followersCount)
+        }
+        if let last = lastSync {
+            let stale = current.values.filter { f in
+                people[f.id] == nil && (f.since.map { $0 < last.addingTimeInterval(-86400) } ?? false)
+            }
+            if stale.count > max(10, current.count / 5) { throw SyncError.previousIncomplete }
         }
         let isFirst = history.isEmpty
         for f in current.values.sorted(by: { $0.id < $1.id }) {

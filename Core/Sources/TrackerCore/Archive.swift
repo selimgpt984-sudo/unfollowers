@@ -114,7 +114,8 @@ enum ZipReader {
                                 packed: try number(d, at + 20, 4),
                                 size: try number(d, at + 24, 4),
                                 offset: try number(d, at + 42, 4),
-                                date: day == 0 ? nil : Calendar(identifier: .gregorian).date(from: parts)))
+                                // Tools without a clock write 1980, which is not a real date.
+                                date: (day >> 9) < 30 ? nil : Calendar(identifier: .gregorian).date(from: parts)))
             at += 46 + nameLength + (try number(d, at + 30, 2)) + (try number(d, at + 32, 2))
         }
         return result

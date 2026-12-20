@@ -35,14 +35,21 @@ final class Store: ObservableObject {
                 error = "Статистика уже ведётся через прямую загрузку. Сначала сотрите её."
                 return
             }
-            let snapshot = try InstagramArchive.read(Data(contentsOf: file))
+            let snapshot = try InstagramArchive.read(Data(contentsOf: file, options: .mappedIfSafe))
             var next = real
-            try next.apply(snapshot.followers, expected: snapshot.followers.count, at: snapshot.date ?? .now)
+            try next.apply(snapshot.followers, at: min(snapshot.date ?? .now, .now))
             try JSONEncoder().encode(next).write(to: url, options: .atomic)
             real = next; tracker = next; following = snapshot.following
             UserDefaults.standard.set(snapshot.following, forKey: "igFollowing")
             UserDefaults.standard.set("archive", forKey: "igSource")
             notice = "Архив загружен: подписчиков \(snapshot.followers.count)."
+            if let first = snapshot.followers.compactMap(\.since).min() {
+                notice! += " Самая ранняя подписка: \(first.formatted(date: .abbreviated, time: .omitted)). Если подписчиков меньше, чем в Instagram, в экспорте был выбран не весь период: сотрите статистику и запросите «Всё время»."
+            }
+        } catch SyncError.incomplete(let got, let before) {
+            error = "В этом архиве только \(got) подписчиков, а в прошлом было \(before). Похоже, выбран не весь период. Статистика не изменена."
+        } catch SyncError.previousIncomplete {
+            error = "Прошлый архив был неполным: в новом много людей, которые подписались раньше. Нажмите «Стереть статистику» и загрузите этот архив снова."
         } catch SyncError.outOfOrder {
             error = "Этот архив уже загружен или он старее предыдущего."
         } catch {
@@ -57,7 +64,7 @@ final class Store: ObservableObject {
             self.error = error.localizedDescription
             return
         }
-        for key in ["igAccount", "igFollowing", "igSource"] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["igAccount", "igUserID", "igFollowing", "igSource"] { UserDefaults.standard.removeObject(forKey: key) }
         real = Tracker(); tracker = real; following = []; account = nil; error = nil; notice = nil
     }
 
@@ -67,10 +74,20 @@ final class Store: ObservableObject {
             catch { self.error = "Не удалось прочитать сохранённую статистику: \(error.localizedDescription)" }
         }
         tracker = real
-        Task { connected = await InstagramSession.credentials() != nil }
+        Task { await refreshConnection() }
     }
 
-    func loggedIn() { connected = true; error = nil; Task { await sync() } }
+    /// Signing in does not start a download: a request right after login looks suspicious to Instagram.
+    func loggedIn() { connected = true; error = nil; notice = "Вход выполнен. Нажмите «Обновить», чтобы загрузить подписчиков." }
+
+    func refreshConnection() async { connected = await InstagramSession.userID() != nil }
+
+    /// After a refusal no requests are sent until this time, even after a restart or a new login.
+    var blockedUntil: Date? {
+        let t = UserDefaults.standard.double(forKey: "igBlockedUntil")
+        return t > Date.now.timeIntervalSince1970 ? Date(timeIntervalSince1970: t) : nil
+    }
+    private static let cooldown: TimeInterval = 12 * 3600
 
     func disconnect() async {
         await InstagramSession.logout()
@@ -84,32 +101,44 @@ final class Store: ObservableObject {
             error = "Статистика ведётся по архивам. Чтобы перейти на прямую загрузку, сначала сотрите её."
             return
         }
-        syncing = true; error = nil; progress = "Загрузка…"
+        if let until = blockedUntil {
+            error = "Instagram ограничил запросы. Следующая попытка после \(until.formatted(date: .abbreviated, time: .shortened))."
+            return
+        }
+        syncing = true; error = nil; notice = nil; progress = "Загрузка…"
         defer { syncing = false; progress = nil }
         do {
-            let (profile, list) = try await InstagramSession.fetchFollowers { [weak self] got, total in
-                self?.progress = "Загружено \(got) из \(total)"
+            let (userID, username, list) = try await InstagramSession.fetchFollowers { [weak self] got in
+                self?.progress = "Загружено \(got)"
             }
-            if let old = UserDefaults.standard.string(forKey: "igAccount"), old != profile.username, !real.history.isEmpty {
-                error = "Подключён другой аккаунт (@\(profile.username)), а статистика ведётся для @\(old). Отключите и сотрите данные."
+            if let old = UserDefaults.standard.string(forKey: "igUserID"), old != userID, !real.history.isEmpty {
+                error = "Подключён другой аккаунт, а статистика ведётся для прежнего. Сначала сотрите статистику."
                 return
             }
             var next = real
-            try next.apply(list, expected: profile.followers, at: .now)
+            try next.apply(list, at: .now)
+            try JSONEncoder().encode(next).write(to: url, options: .atomic)
             real = next
-            try JSONEncoder().encode(real).write(to: url, options: .atomic)
-            UserDefaults.standard.set(profile.username, forKey: "igAccount")
+            UserDefaults.standard.set(userID, forKey: "igUserID")
+            UserDefaults.standard.set(username, forKey: "igAccount")
             UserDefaults.standard.set("sync", forKey: "igSource")
-            account = profile.username
-            tracker = real
+            account = username
+            if !isDemo { tracker = real }
         } catch let e as SyncError {
             switch e {
             case .incomplete(let got, let exp): error = "Список загрузился не полностью (\(got) из \(exp)). Статистика не изменена, попробуйте позже."
+            case .previousIncomplete: error = "Прошлый список был неполным. Сотрите статистику и загрузите заново."
             case .outOfOrder: error = "Слишком частая проверка, попробуйте через минуту."
             }
         } catch {
             let cause = (error as? InstagramSession.Failure)?.cause ?? error
             if case Instagram.APIError.notLoggedIn = cause { connected = false }
+            if case Instagram.APIError.rateLimited = cause {
+                let until = Date.now.addingTimeInterval(Self.cooldown)
+                UserDefaults.standard.set(until.timeIntervalSince1970, forKey: "igBlockedUntil")
+                self.error = "\(error.localizedDescription)\nСледующая попытка после \(until.formatted(date: .abbreviated, time: .shortened))."
+                return
+            }
             self.error = error.localizedDescription
         }
     }

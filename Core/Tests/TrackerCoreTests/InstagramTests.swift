@@ -17,17 +17,20 @@ final class InstagramTests: XCTestCase {
         XCTAssertThrowsError(try Instagram.parseFollowersPage(data("<html>")))
         XCTAssertThrowsError(try Instagram.parseFollowersPage(data(#"{"users":[{"username":"a"}]}"#)))
     }
-    func testProfile() throws {
-        let p = try Instagram.parseProfile(data(#"{"user":{"pk":"5","username":"me","follower_count":321}}"#))
-        XCTAssertEqual(p, Instagram.Profile(id: "5", username: "me", followers: 321))
-        XCTAssertThrowsError(try Instagram.parseProfile(data("{}")))
-    }
     func testStatusMapping() {
         XCTAssertThrowsError(try Instagram.check(status: 429, body: Data())) { XCTAssertEqual($0 as? Instagram.APIError, .rateLimited) }
         XCTAssertThrowsError(try Instagram.check(status: 401, body: Data())) { XCTAssertEqual($0 as? Instagram.APIError, .notLoggedIn) }
         XCTAssertThrowsError(try Instagram.check(status: 400, body: data(#"{"message":"checkpoint_required"}"#))) { XCTAssertEqual($0 as? Instagram.APIError, .checkpoint) }
         XCTAssertThrowsError(try Instagram.check(status: 200, body: data(#"{"message":"login_required"}"#))) { XCTAssertEqual($0 as? Instagram.APIError, .notLoggedIn) }
         XCTAssertNoThrow(try Instagram.check(status: 200, body: data("{}")))
+        // Real answer seen on 2026-12-20: throttling, not an expired session.
+        let wait = data(#"{"message":"Please wait a few minutes before you try again.","require_login":true,"status":"fail"}"#)
+        XCTAssertThrowsError(try Instagram.check(status: 401, body: wait)) { XCTAssertEqual($0 as? Instagram.APIError, .rateLimited) }
+        XCTAssertThrowsError(try Instagram.check(status: 429, body: data(#"{"message":"checkpoint_required"}"#))) { XCTAssertEqual($0 as? Instagram.APIError, .checkpoint) }
+        XCTAssertThrowsError(try Instagram.check(status: 403, body: Data())) { XCTAssertEqual($0 as? Instagram.APIError, .badResponse("HTTP 403")) }
+    }
+    func testNumericCursorIsNotTheEnd() throws {
+        XCTAssertEqual(try Instagram.parseFollowersPage(data(#"{"users":[],"next_max_id":100}"#)).next, "100")
     }
     func testURLs() {
         XCTAssertEqual(Instagram.followersURL(userID: "7", maxID: nil).absoluteString,
@@ -43,14 +46,15 @@ final class InstagramTests: XCTestCase {
         let all = try await Instagram.loadAll { pages[$0]! }
         XCTAssertEqual(all.map(\.id), ["1", "2"])
     }
-    func testLoadAllStopsOnRepeatedCursor() async throws {
+    func testLoadAllFailsOnRepeatedCursor() async {
         var calls = 0
-        let all = try await Instagram.loadAll { _ in
-            calls += 1
-            return .init(users: [Follower(id: "\(calls)", username: "u")], next: "same")
-        }
-        XCTAssertEqual(calls, 2)
-        XCTAssertEqual(all.count, 2)
+        do {
+            _ = try await Instagram.loadAll { _ in
+                calls += 1
+                return .init(users: [Follower(id: "\(calls)", username: "u")], next: "same")
+            }
+            XCTFail("must throw")
+        } catch { XCTAssertEqual(calls, 2) }
     }
     func testLoadAllPropagatesMidwayError() async {
         var calls = 0

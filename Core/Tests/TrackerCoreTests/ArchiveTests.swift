@@ -29,6 +29,22 @@ final class ArchiveTests: XCTestCase {
         try t.apply([Follower(id: "a", username: "a", since: day(1))], expected: 1, at: day(12))
         XCTAssertEqual(t.people["a"]?.periods.last?.start, day(12))
     }
+    func testPartialListsAreRefusedWithoutCounter() throws {
+        let day = { (n: Double) in Date(timeIntervalSince1970: n * 86400) }
+        let all = (0..<100).map { Follower(id: "\($0)", username: "u\($0)", since: day(Double($0) / 10)) }
+        var t = Tracker()
+        try t.apply(all, at: day(20))
+        XCTAssertThrowsError(try t.apply(Array(all.prefix(50)), at: day(21))) {
+            XCTAssertEqual($0 as? SyncError, .incomplete(got: 50, expected: 100))
+        }
+        XCTAssertEqual(t.followersCount, 100)
+        XCTAssertNoThrow(try t.apply(Array(all.prefix(95)), at: day(22)))
+        // A partial first list followed by the full one must not report old followers as new.
+        var p = Tracker()
+        try p.apply(Array(all.suffix(5)), at: day(20))
+        XCTAssertThrowsError(try p.apply(all, at: day(21))) { XCTAssertEqual($0 as? SyncError, .previousIncomplete) }
+        XCTAssertTrue(p.events.isEmpty)
+    }
     func testReadsStoredEntries() throws {
         XCTAssertEqual(try InstagramArchive.read(zip(stored)).followers.map(\.id), ["a"])
     }

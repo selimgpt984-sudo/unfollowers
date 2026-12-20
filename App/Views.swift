@@ -42,6 +42,10 @@ struct OverviewView: View {
                             if let a = store.account { LabeledContent("Аккаунт", value: "@\(a)") }
                             Button(store.syncing ? (store.progress ?? "Загрузка…") : "Обновить") { Task { await store.sync() } }
                                 .disabled(store.syncing)
+                            if let until = store.blockedUntil {
+                                Text("Instagram ограничил запросы. Пауза до \(until.formatted(date: .abbreviated, time: .shortened)).")
+                                    .font(.footnote)
+                            }
                             Button("Отключить", role: .destructive) { Task { await store.disconnect() } }
                                 .disabled(store.syncing)
                         } else {
@@ -96,6 +100,7 @@ struct OverviewView: View {
                             List(store.notFollowingBack, id: \.self) { Text("@\($0)") }
                                 .navigationTitle("Не подписаны в ответ")
                         }
+                        Text("Список верен, только если архив запрошен за всё время.").font(.footnote)
                     }
                 }
                 if !store.isDemo && !store.tracker.history.isEmpty {
@@ -120,7 +125,15 @@ struct OverviewView: View {
             }
             .sheet(isPresented: $showExport) {
                 NavigationStack {
-                    ExportView { file in showExport = false; store.importArchive(file) }
+                    ExportView { result in
+                        showExport = false
+                        switch result {
+                        case .success(let file):
+                            store.importArchive(file)
+                            try? FileManager.default.removeItem(at: file)
+                        case .failure(let e): store.error = "Архив не скачался: \(e.localizedDescription)"
+                        }
+                    }
                         .navigationTitle("Экспорт из Instagram").navigationBarTitleDisplayMode(.inline)
                         .toolbar { Button("Закрыть") { showExport = false } }
                 }
@@ -129,7 +142,7 @@ struct OverviewView: View {
                 NavigationStack {
                     LoginView { showLogin = false; store.loggedIn() }
                         .navigationTitle("Вход в Instagram").navigationBarTitleDisplayMode(.inline)
-                        .toolbar { Button("Закрыть") { showLogin = false } }
+                        .toolbar { Button("Закрыть") { showLogin = false; Task { await store.refreshConnection() } } }
                 }
             }
         }
