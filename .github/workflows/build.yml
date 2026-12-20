@@ -22,6 +22,7 @@ jobs:
             xcodebuild -project Unfollowers.xcodeproj -scheme Unfollowers -configuration Release \
               -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
               CODE_SIGNING_ALLOWED=NO build &&
+            ! otool -L build/Build/Products/Release-iphoneos/Unfollowers.app/Unfollowers | grep libswiftWebKit &&
             mkdir Payload &&
             cp -R build/Build/Products/Release-iphoneos/Unfollowers.app Payload/ &&
             zip -qr Unfollowers.ipa Payload

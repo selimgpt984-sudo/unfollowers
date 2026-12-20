@@ -195,6 +195,16 @@ final class InstagramPage: NSObject, WKNavigationDelegate {
         path.hasPrefix("/challenge") || path.hasPrefix("/auth_platform") || path.hasPrefix("/accounts/suspended")
     }
 
+    /// Calls the Objective-C method directly. The Swift version of callAsyncJavaScript needs libswiftWebKit.dylib,
+    /// which the iOS 18.5 simulator does not have: the app was killed at launch there.
+    private func run(_ script: String, _ arguments: [String: Any]) async throws -> Any? {
+        try await withCheckedThrowingContinuation { (c: CheckedContinuation<Any?, Error>) in
+            web.__callAsyncJavaScript(script, arguments: arguments, inFrame: nil, in: .defaultClient) { value, error in
+                if let error { c.resume(throwing: error) } else { c.resume(returning: value) }
+            }
+        }
+    }
+
     /// The name the page gives for this exact id, if any.
     func username(of id: String) async -> String? {
         let script = """
@@ -203,7 +213,7 @@ final class InstagramPage: NSObject, WKNavigationDelegate {
             || html.match(new RegExp('"username":"([\\\\w.]+)"[^{}]*?"(?:id|pk)":"' + id + '"'));
         return m ? m[1] : null;
         """
-        return (try? await web.callAsyncJavaScript(script, arguments: ["id": id], contentWorld: .defaultClient)) as? String
+        return (try? await run(script, ["id": id])) as? String
     }
 
     struct Response {
@@ -228,8 +238,7 @@ final class InstagramPage: NSObject, WKNavigationDelegate {
         // Path and query exactly as built, including the trailing slash Instagram requires.
         let address = URLComponents(url: url, resolvingAgainstBaseURL: false)!
         let path = address.percentEncodedPath + (address.percentEncodedQuery.map { "?" + $0 } ?? "")
-        let result = try await web.callAsyncJavaScript(script, arguments: ["path": path, "fallbackID": Instagram.appID],
-                                                       contentWorld: .defaultClient)
+        let result = try await run(script, ["path": path, "fallbackID": Instagram.appID])
         guard let parts = result as? [Any], parts.count == 3,
               let status = parts[0] as? Int, let body = parts[1] as? String, let final = parts[2] as? String else {
             throw Instagram.APIError.badResponse("пустой ответ страницы")
