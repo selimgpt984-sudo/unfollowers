@@ -123,13 +123,19 @@ jobs:
           WATCH=$(xcrun simctl list devices booted -j | python3 -c "import sys,json; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'watchOS' in k for x in v))")
           curl -sf -XPOST -H "Authorization: Bearer ci-demo-token-0123456789" http://127.0.0.1:8787/api/logout
           xcrun simctl privacy "$WATCH" grant microphone dev.testtask.wawatch.watchkitapp || true
-          xcrun simctl io "$WATCH" recordVideo --codec h264 --force out/watch-demo.mp4 & REC=$!
           CODE=0
           set -o pipefail
           xcodebuild test -project WhatsAppWatch.xcodeproj -scheme WatchUITests -destination "id=$WATCH" \
-            -derivedDataPath uibuild -resultBundlePath ui.xcresult -parallel-testing-enabled NO \
+            -skip-testing:WAWatchUITests/WatchUITests/testTour -derivedDataPath uibuild -resultBundlePath ui.xcresult -parallel-testing-enabled NO \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO 2>&1 | grep -vE '^    (/|cd |builtin|export )' | tail -900 || CODE=$?
-          kill -INT $REC || true; sleep 5
+          # the tour is recorded on its own, when everything is built and the simulator is warm
+          curl -sf -XPOST -H "Authorization: Bearer ci-demo-token-0123456789" http://127.0.0.1:8787/api/logout
+          xcrun simctl io "$WATCH" recordVideo --codec h264 --force out/watch-demo.mp4 & REC=$!
+          sleep 5
+          xcodebuild test-without-building -project WhatsAppWatch.xcodeproj -scheme WatchUITests -destination "id=$WATCH" \
+            -only-testing:WAWatchUITests/WatchUITests/testTour -derivedDataPath uibuild -resultBundlePath tour.xcresult \
+            -parallel-testing-enabled NO 2>&1 | tail -150 || CODE=$?
+          kill -INT $REC || true; sleep 8
           xcrun xcresulttool export attachments --path ui.xcresult --output-path attach || true
           python3 - <<'PY'
           import json, shutil, pathlib

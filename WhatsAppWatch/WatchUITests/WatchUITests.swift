@@ -32,6 +32,31 @@ final class WatchUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Отлично, жду"].waitForExistence(timeout: 15), app.debugDescription)
     }
 
+    func back() { app.navigationBars.buttons.firstMatch.tap(); sleep(1) }
+
+    /// One unbroken walk at a readable pace, for the demo video.
+    func testTour() {
+        sleep(3)
+        let show = app.buttons["Показать QR"]
+        reach(show); show.tap()
+        XCTAssertTrue(app.images["qr"].waitForExistence(timeout: 20)); sleep(4); shot("tour-qr")
+        let scanned = app.buttons["Демо: отсканировал"]
+        reach(scanned); sleep(1); scanned.tap()
+        let contacts = app.buttons["Контакты"]
+        reach(contacts); sleep(2); contacts.tap(); sleep(3); shot("tour-contacts")
+        back()
+        openAnna(); sleep(2)
+        let field = app.textFields.firstMatch
+        reach(field); field.tap(); sleep(2)
+        app.typeText("Privet"); sleep(1)
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.staticTexts["Privet"].waitForExistence(timeout: 20)); sleep(5)
+        let mic = app.buttons["Голосовое"]
+        reach(mic); mic.tap(); sleep(5)
+        app.buttons.containing(NSPredicate(format: "label BEGINSWITH 'Стоп и отправить'")).firstMatch.tap()
+        sleep(6); shot("tour-end")
+    }
+
     func test1LoginByQR() {
         let show = app.buttons["Показать QR"]
         reach(show); show.tap()
