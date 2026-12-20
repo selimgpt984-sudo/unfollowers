@@ -151,19 +151,21 @@ enum InstagramSession {
 
     /// Downloads the full follower list. Pauses between pages to stay below Instagram's rate limits.
     /// `username` is nil when the page does not show it.
-    static func fetchFollowers(progress: @escaping @MainActor (Int) -> Void) async throws -> (userID: String, username: String?, list: [Follower]) {
+    static func fetchFollowers(firstPages: Int? = nil, progress: @escaping @MainActor (Int) -> Void) async throws -> (userID: String, username: String?, list: [Follower]) {
         guard let id = await userID() else { throw Instagram.APIError.notLoggedIn }
         let web = await InstagramPage()
         try await web.open()
         let username = await web.username(of: id)
         var got = 0
-        let list = try await Instagram.loadAll { cursor in
+        let page: (String?) async throws -> Instagram.Page = { cursor in
             if cursor != nil { try await Task.sleep(nanoseconds: UInt64.random(in: 1_200_000_000...2_500_000_000)) }
             let page = try Instagram.parseFollowersPage(try await get(Instagram.followersURL(userID: id, maxID: cursor), "подписчики", web))
             got += page.users.count
             await progress(got)
             return page
         }
+        let list = try await firstPages.map { try await Instagram.loadFirst(pages: $0, fetch: page) }
+            ?? Instagram.loadAll(fetch: page)
         return (id, username, list)
     }
 }

@@ -48,8 +48,15 @@ struct OverviewView: View {
                     Section("Instagram") {
                         if store.connected {
                             if let a = store.account { LabeledContent("Аккаунт", value: "@\(a)") }
-                            Button(store.syncing ? (store.progress ?? "Загрузка…") : "Обновить") { Task { await store.sync() } }
-                                .disabled(store.syncing)
+                            if store.syncing {
+                                Text(store.progress ?? "Загрузка…").foregroundStyle(.secondary)
+                            } else {
+                                Button("Быстрая проверка: новые подписчики") { Task { await store.sync(full: false) } }
+                                    .disabled(store.tracker.history.isEmpty)
+                                Button("Полная проверка: отписки") { Task { await store.sync() } }
+                                Text("Полная проверка загружает весь список: на больших аккаунтах это долго, держите приложение открытым. Чтобы не ждать, сначала загрузите архив: дальше проверки продолжат его статистику.")
+                                    .font(.footnote)
+                            }
                             if let until = store.blockedUntil {
                                 Text("Instagram ограничил запросы. Пауза до \(until.formatted(date: .abbreviated, time: .shortened)).")
                                     .font(.footnote)
@@ -78,7 +85,7 @@ struct OverviewView: View {
                 }
                 if let e = store.error { Section { Text(e).foregroundStyle(.red) } }
                 if store.tracker.history.isEmpty {
-                    Section { Text("Данных пока нет. Подключите Instagram и нажмите «Обновить» или включите демо-режим. Статистика начинается с первой загрузки.") }
+                    Section { Text("Данных пока нет. Загрузите архив или подключите Instagram и сделайте полную проверку. Можно включить демо-режим. Статистика начинается с первой загрузки.") }
                 } else {
                     Section("Итого") {
                         LabeledContent("Подписчиков сейчас", value: "\(store.tracker.followersCount)")

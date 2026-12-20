@@ -20,9 +20,6 @@ final class Store: ObservableObject {
     @Published private(set) var following: [String] = UserDefaults.standard.stringArray(forKey: "igFollowing") ?? []
     @Published var notice: String?
 
-    /// Statistics come either from syncing or from archives: their ids differ and must not be mixed.
-    private var source: String? { UserDefaults.standard.string(forKey: "igSource") }
-
     /// The previous attempt gave an empty list; a second one in a row is believed.
     private var emptySeen: Bool {
         get { UserDefaults.standard.bool(forKey: "igEmptySeen") }
@@ -41,17 +38,12 @@ final class Store: ObservableObject {
         let scoped = file.startAccessingSecurityScopedResource()
         defer { if scoped { file.stopAccessingSecurityScopedResource() } }
         do {
-            guard source != "sync" else {
-                error = "Статистика уже ведётся через прямую загрузку. Сначала сотрите её."
-                return
-            }
             let snapshot = try InstagramArchive.read(Data(contentsOf: file, options: .mappedIfSafe))
             var next = real
             try next.apply(snapshot.followers, emptyConfirmed: emptySeen, at: min(snapshot.date ?? .now, .now))
             try JSONEncoder().encode(next).write(to: url, options: .atomic)
             real = next; tracker = next; following = snapshot.following
             UserDefaults.standard.set(snapshot.following, forKey: "igFollowing")
-            UserDefaults.standard.set("archive", forKey: "igSource")
             emptySeen = false
             notice = "Архив загружен: подписчиков \(snapshot.followers.count)."
             if let first = snapshot.followers.compactMap(\.since).min() {
@@ -78,7 +70,7 @@ final class Store: ObservableObject {
             self.error = error.localizedDescription
             return
         }
-        for key in ["igAccount", "igUserID", "igFollowing", "igSource", "igEmptySeen"] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["igAccount", "igUserID", "igFollowing", "igEmptySeen"] { UserDefaults.standard.removeObject(forKey: key) }
         unreadable = false; real = Tracker(); tracker = real; following = []; account = nil; error = nil; notice = nil
     }
 
@@ -94,7 +86,7 @@ final class Store: ObservableObject {
     }
 
     /// Signing in does not start a download: a request right after login looks suspicious to Instagram.
-    func loggedIn() { connected = true; error = nil; notice = "Вход выполнен. Нажмите «Обновить», чтобы загрузить подписчиков." }
+    func loggedIn() { connected = true; error = nil; notice = "Вход выполнен. Сделайте полную проверку или сначала загрузите архив." }
 
     func refreshConnection() async { connected = await InstagramSession.userID() != nil }
 
@@ -111,11 +103,12 @@ final class Store: ObservableObject {
     }
 
     /// Downloads the follower list and applies it. A failed or partial download changes nothing.
-    func sync() async {
+    /// A quick check reads only the newest followers: it finds new ones, not unfollows.
+    func sync(full: Bool = true) async {
         guard !syncing, !isDemo else { return }
         if unreadable { error = Self.unreadableText; return }
-        if source == "archive" {
-            error = "Статистика ведётся по архивам. Чтобы перейти на прямую загрузку, сначала сотрите её."
+        if !full && real.history.isEmpty {
+            error = "Сначала загрузите архив или сделайте полную проверку."
             return
         }
         if let until = blockedUntil {
@@ -133,7 +126,7 @@ final class Store: ObservableObject {
             if extra != .invalid { UIApplication.shared.endBackgroundTask(extra) }
         }
         do {
-            let (userID, username, list) = try await InstagramSession.fetchFollowers { [weak self] got in
+            let (userID, username, list) = try await InstagramSession.fetchFollowers(firstPages: full ? nil : 2) { [weak self] got in
                 self?.progress = "Загружено \(got). Не сворачивайте приложение"
             }
             if let old = UserDefaults.standard.string(forKey: "igUserID"), old != userID, !real.history.isEmpty {
@@ -141,13 +134,17 @@ final class Store: ObservableObject {
                 return
             }
             var next = real
-            try next.apply(list, emptyConfirmed: emptySeen, at: .now)
+            if full {
+                try next.apply(list, emptyConfirmed: emptySeen, at: .now)
+                emptySeen = false
+            } else {
+                let added = next.addNewest(list, at: .now)
+                notice = added == 0 ? "Новых подписчиков нет." : "Новых подписчиков: \(added). Отписки видны только после полной проверки."
+            }
             try JSONEncoder().encode(next).write(to: url, options: .atomic)
             real = next
             UserDefaults.standard.set(userID, forKey: "igUserID")
             UserDefaults.standard.set(username, forKey: "igAccount")
-            UserDefaults.standard.set("sync", forKey: "igSource")
-            emptySeen = false
             account = username
             if !isDemo { tracker = real }
         } catch let e as SyncError {

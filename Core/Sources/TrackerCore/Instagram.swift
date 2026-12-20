@@ -70,7 +70,7 @@ public enum Instagram {
 
     /// Walks all pages. `fetch` returns one page for a cursor. Fails on a repeated cursor
     /// (the list is incomplete, and would loop forever) and on an absurd page count.
-    public static func loadAll(maxPages: Int = 500,
+    public static func loadAll(maxPages: Int = 3000,
                                fetch: (String?) async throws -> Page) async throws -> [Follower] {
         var all: [Follower] = []
         var cursor: String? = nil
@@ -83,5 +83,18 @@ public enum Instagram {
             cursor = n
         }
         throw APIError.tooManyPages
+    }
+
+    /// The first `pages` pages only, newest followers first. Stops early at the end of the list.
+    public static func loadFirst(pages: Int, fetch: (String?) async throws -> Page) async throws -> [Follower] {
+        var all: [Follower] = []
+        var cursor: String? = nil
+        for _ in 0..<pages {
+            let page = try await fetch(cursor)
+            all += page.users
+            guard let n = page.next, n != cursor else { break }
+            cursor = n
+        }
+        return all
     }
 }

@@ -67,6 +67,69 @@ public struct Tracker: Codable, Sendable {
     /// Throws and changes nothing if the list looks partial.
     public mutating func apply(_ list: [Follower], expected: Int? = nil, emptyConfirmed: Bool = false, at date: Date) throws {
         if let last = lastSync, date <= last { throw SyncError.outOfOrder }
+        // Work on a copy: linking ids changes state, and a refused list must change nothing.
+        var next = self
+        try next.applyLinked(next.link(list), expected: expected, emptyConfirmed: emptyConfirmed, at: date)
+        self = next
+    }
+
+    /// Adds people from the start of the list (the newest followers) without a full list.
+    /// Nobody is marked as unfollowed: that needs the whole list. Returns how many were added.
+    @discardableResult
+    public mutating func addNewest(_ list: [Follower], at date: Date) -> Int {
+        var next = self
+        var added = 0
+        for f in next.link(list) where !(next.people[f.id]?.isFollowing ?? false) {
+            next.add(f, at: date, isFirst: false)
+            added += 1
+        }
+        self = next
+        return added
+    }
+
+    private static func isNumeric(_ id: String) -> Bool { !id.isEmpty && id.allSatisfy(\.isASCII) && id.allSatisfy(\.isNumber) }
+
+    /// The archive knows people by username, a direct download by numeric id. When a newcomer's
+    /// username matches a known person, it is the same person: the record moves to the numeric id,
+    /// or the newcomer takes the known id. A changed username is not recognised.
+    private mutating func link(_ list: [Follower]) -> [Follower] {
+        var byName: [String: String] = [:]
+        for p in people.values { byName[p.username.lowercased()] = p.id }
+        let incoming = Set(list.map(\.id))
+        return list.map { f in
+            guard people[f.id] == nil, let known = byName[f.username.lowercased()], known != f.id,
+                  !incoming.contains(known) else { return f }
+            if Self.isNumeric(f.id) && !Self.isNumeric(known) {
+                if var p = people.removeValue(forKey: known) {
+                    p = Person(id: f.id, username: p.username, periods: p.periods)
+                    people[f.id] = p
+                }
+                events = events.map { $0.personID == known ? Event(id: $0.id, personID: f.id, kind: $0.kind, date: $0.date) : $0 }
+                byName[f.username.lowercased()] = f.id
+                return f
+            }
+            return Follower(id: known, username: f.username, since: f.since)
+        }
+    }
+
+    private mutating func add(_ f: Follower, at date: Date, isFirst: Bool) {
+        if var p = people[f.id] {
+            p.username = f.username
+            if !p.isFollowing {
+                // A follow date older than the noticed unfollow cannot start a new period.
+                let start = f.since.flatMap { s in s <= date && s > (p.periods.last?.end ?? s) ? s : nil } ?? date
+                p.periods.append(Period(start: start, end: nil))
+                events.append(Event(personID: f.id, kind: .returned, date: start))
+            }
+            people[f.id] = p
+        } else {
+            let start = f.since.map { min($0, date) } ?? (isFirst ? nil : date)
+            people[f.id] = Person(id: f.id, username: f.username, periods: [Period(start: start, end: nil)])
+            if !isFirst { events.append(Event(personID: f.id, kind: .followed, date: start ?? date)) }
+        }
+    }
+
+    private mutating func applyLinked(_ list: [Follower], expected: Int?, emptyConfirmed: Bool, at date: Date) throws {
         let current = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { _, new in new })
         // The profile counter can lag or include deactivated accounts, so allow a small gap.
         if let expected {
@@ -85,22 +148,7 @@ public struct Tracker: Codable, Sendable {
         }
         if current.isEmpty, expected == nil, followersCount > 0, !emptyConfirmed { throw SyncError.suddenlyEmpty }
         let isFirst = history.isEmpty
-        for f in current.values.sorted(by: { $0.id < $1.id }) {
-            if var p = people[f.id] {
-                p.username = f.username
-                if !p.isFollowing {
-                    // A follow date older than the noticed unfollow cannot start a new period.
-                    let start = f.since.flatMap { s in s <= date && s > (p.periods.last?.end ?? s) ? s : nil } ?? date
-                    p.periods.append(Period(start: start, end: nil))
-                    events.append(Event(personID: f.id, kind: .returned, date: start))
-                }
-                people[f.id] = p
-            } else {
-                let start = f.since.map { min($0, date) } ?? (isFirst ? nil : date)
-                people[f.id] = Person(id: f.id, username: f.username, periods: [Period(start: start, end: nil)])
-                if !isFirst { events.append(Event(personID: f.id, kind: .followed, date: start ?? date)) }
-            }
-        }
+        for f in current.values.sorted(by: { $0.id < $1.id }) { add(f, at: date, isFirst: isFirst) }
         for (id, var p) in people where p.isFollowing && current[id] == nil {
             p.periods[p.periods.count - 1].end = date
             people[id] = p
