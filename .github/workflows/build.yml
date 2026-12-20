@@ -62,18 +62,36 @@ jobs:
           APP=simbuild/Build/Products/Debug-iphonesimulator/Unfollowers.app
           ID=dev.testtask.Unfollowers
           test -d "$APP"
+          show() {   # device, screenshot name, launch arguments: the app must still be running when photographed
+            local dev=$1 name=$2; shift 2
+            for try in 1 2 3 4; do
+              xcrun simctl terminate "$dev" $ID || true
+              sleep 2
+              xcrun simctl launch "$dev" $ID "$@" || { sleep 10; continue; }
+              sleep 10
+              if xcrun simctl spawn "$dev" launchctl list | grep "$ID"; then
+                xcrun simctl io "$dev" screenshot "out/$name.png"; echo "SHOWN $name on try $try"; return 0
+              fi
+              echo "NOT RUNNING $name on try $try"
+            done
+            return 1
+          }
+          collect() {
+            cp ~/Library/Logs/DiagnosticReports/Unfollowers* out/ || true
+            xcrun simctl spawn "$DEV" log show --last 4m --style compact --predicate 'process == "Unfollowers" OR (process == "SpringBoard" AND eventMessage CONTAINS "Unfollowers")' | tail -400 > out/app.log || true
+          }
+          trap collect EXIT
           for kind in iPhone iPad; do
             DEV=$(xcrun simctl list devices available -j | KIND=$kind python3 -c "import os,sys,json; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith(os.environ['KIND'])))")
             xcrun simctl boot "$DEV" || true
             xcrun simctl bootstatus "$DEV" -b
             xcrun simctl install "$DEV" "$APP"
-            xcrun simctl launch "$DEV" $ID; sleep 12
-            xcrun simctl io "$DEV" screenshot out/$kind-start.png
+            sleep 20
+            show "$DEV" $kind-start
             for tab in 0 1 2; do
-              xcrun simctl launch --terminate-running-process "$DEV" $ID -demo YES -tab $tab; sleep 6
-              xcrun simctl io "$DEV" screenshot out/$kind-demo-$tab.png
+              show "$DEV" $kind-demo-$tab -demo YES -tab $tab
             done
-            xcrun simctl spawn "$DEV" launchctl list | grep "$ID"   # still running, did not crash
+            collect
             xcrun simctl shutdown "$DEV"
           done
       - name: Report simulator run

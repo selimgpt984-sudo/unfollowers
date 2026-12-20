@@ -83,7 +83,7 @@ public struct Tracker: Codable, Sendable {
             }
             if stale.count > max(10, current.count / 5) { throw SyncError.previousIncomplete }
         }
-        if current.isEmpty, followersCount > 0, !emptyConfirmed { throw SyncError.suddenlyEmpty }
+        if current.isEmpty, expected == nil, followersCount > 0, !emptyConfirmed { throw SyncError.suddenlyEmpty }
         let isFirst = history.isEmpty
         for f in current.values.sorted(by: { $0.id < $1.id }) {
             if var p = people[f.id] {
