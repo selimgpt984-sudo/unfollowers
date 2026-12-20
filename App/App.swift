@@ -122,11 +122,19 @@ final class Store: ObservableObject {
             error = "Instagram ограничил запросы. Следующая попытка после \(until.formatted(date: .abbreviated, time: .shortened))."
             return
         }
-        syncing = true; error = nil; notice = nil; progress = "Загрузка…"
-        defer { syncing = false; progress = nil }
+        syncing = true; error = nil; notice = nil; progress = "Загрузка… Не сворачивайте приложение"
+        // iOS pauses apps in the background, so keep the screen on while the list loads,
+        // and ask for a little extra time to finish the current page if the app is left.
+        UIApplication.shared.isIdleTimerDisabled = true
+        let extra = UIApplication.shared.beginBackgroundTask(withName: "followers")
+        defer {
+            syncing = false; progress = nil
+            UIApplication.shared.isIdleTimerDisabled = false
+            if extra != .invalid { UIApplication.shared.endBackgroundTask(extra) }
+        }
         do {
             let (userID, username, list) = try await InstagramSession.fetchFollowers { [weak self] got in
-                self?.progress = "Загружено \(got)"
+                self?.progress = "Загружено \(got). Не сворачивайте приложение"
             }
             if let old = UserDefaults.standard.string(forKey: "igUserID"), old != userID, !real.history.isEmpty {
                 error = "Подключён другой аккаунт, а статистика ведётся для прежнего. Сначала сотрите статистику."
