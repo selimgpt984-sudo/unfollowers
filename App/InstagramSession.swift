@@ -164,8 +164,9 @@ enum InstagramSession {
             await progress(got)
             return page
         }
-        let list = try await firstPages.map { try await Instagram.loadFirst(pages: $0, fetch: page) }
-            ?? Instagram.loadAll(fetch: page)
+        let list: [Follower]
+        if let firstPages { list = try await Instagram.loadFirst(pages: firstPages, fetch: page) }
+        else { list = try await Instagram.loadAll(fetch: page) }
         return (id, username, list)
     }
 }
