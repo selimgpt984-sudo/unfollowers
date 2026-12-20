@@ -180,7 +180,7 @@ final class Store: ObservableObject {
                 let first = recentWindow.isEmpty
                 let r = next.applyRecent(previous: recentWindow, current: window, at: .now)
                 UserDefaults.standard.set(Date.now.timeIntervalSince1970, forKey: "igLastQuick")
-                notice = first ? "Последние \(window.count) подписчиков сохранены. Изменения среди них будут видны со следующей проверки."
+                notice = first && real.history.isEmpty ? "Последние \(window.count) подписчиков сохранены. Изменения среди них будут видны со следующей проверки."
                     : "Среди последних подписчиков: подписались \(r.added), отписались \(r.left). Отписки давних подписчиков видны после полной проверки или нового архива."
             }
             try JSONEncoder().encode(next).write(to: url, options: .atomic)

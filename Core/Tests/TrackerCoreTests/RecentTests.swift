@@ -41,5 +41,9 @@ final class RecentTests: XCTestCase {
         t.applyRecent(previous: [], current: [Follower(id: "11", username: "anna"), Follower(id: "22", username: "boris")], at: day(2))
         XCTAssertEqual(Set(t.people.keys), ["11", "22"])
         XCTAssertTrue(t.events.isEmpty)
+        // After a base, the first window reports people missing from it as new.
+        let r = t.applyRecent(previous: [], current: [Follower(id: "33", username: "vera"), Follower(id: "11", username: "anna")], at: day(3))
+        XCTAssertEqual(r.added, 1)
+        XCTAssertEqual(t.count(.followed), 1)
     }
 }

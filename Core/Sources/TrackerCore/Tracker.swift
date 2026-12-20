@@ -107,9 +107,15 @@ public struct Tracker: Codable, Sendable {
         var next = self
         let cur = next.link(current), prev = next.link(previous)
         guard !prev.isEmpty else {
-            for f in cur where next.people[f.id] == nil { next.add(f, at: date, isFirst: true) }
+            // With a full base (archive or full check) newcomers are real new followers.
+            let silent = next.history.isEmpty
+            var added = 0
+            for f in cur where !(next.people[f.id]?.isFollowing ?? false) {
+                next.add(f, at: date, isFirst: silent)
+                if !silent { added += 1 }
+            }
             self = next
-            return (0, 0)
+            return (added, 0)
         }
         let change = Self.recentChanges(previous: prev.map(\.id), current: cur.map(\.id))
         let byID = Dictionary(cur.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
