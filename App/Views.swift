@@ -94,6 +94,8 @@ struct OverviewView: View {
                     Section("Итого") {
                         if !store.tracker.history.isEmpty {
                             LabeledContent("Подписчиков сейчас", value: "\(store.tracker.followersCount)")
+                        } else {
+                            LabeledContent("Последние подписчики", value: "\(store.knownFollowers)")
                         }
                         ForEach(EventKind.allCases, id: \.self) {
                             LabeledContent($0.title, value: "\(store.tracker.count($0))")

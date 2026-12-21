@@ -89,9 +89,9 @@ final class Store: ObservableObject {
     /// a request in the same second as the login looks automated to Instagram.
     func loggedIn() {
         connected = true; error = nil
-        notice = "Вход выполнен. Первая загрузка подписчиков начнётся через 30 секунд, не закрывайте приложение."
+        notice = "Вход выполнен. Первая загрузка подписчиков начнётся через несколько секунд, не закрывайте приложение."
         Task {
-            try? await Task.sleep(nanoseconds: 30_000_000_000)
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
             guard connected, !syncing else { return }
             start(full: shouldCheckFully, auto: true)
         }
@@ -128,9 +128,19 @@ final class Store: ObservableObject {
     /// Runs a check that `stop()` can interrupt between pages.
     func start(full: Bool, auto: Bool = false) {
         guard !syncing else { return }
-        running = Task { await sync(full: full, auto: auto) }
+        running = Task {
+            // First connection: show the newest followers within seconds, then load the rest
+            // while the app stays usable.
+            if full && auto && real.history.isEmpty && recentWindow.isEmpty {
+                await sync(full: false, auto: true)
+                guard error == nil, !recentWindow.isEmpty, !Task.isCancelled else { return }
+            }
+            await sync(full: full, auto: auto)
+        }
     }
     func stop() { progress = "Останавливаю…"; running?.cancel() }
+
+    var knownFollowers: Int { tracker.people.values.lazy.filter(\.isFollowing).count }
 
     /// Large accounts without an archive are followed through their newest followers.
     var watchingRecentOnly: Bool { real.history.isEmpty && !recentWindow.isEmpty }
@@ -213,10 +223,8 @@ final class Store: ObservableObject {
             if case Instagram.APIError.notLoggedIn = cause { connected = false }
             if case Instagram.APIError.largeAccount = cause {
                 UserDefaults.standard.set(true, forKey: "igLarge")
-                // Nothing was applied; follow the newest followers instead, right away.
-                syncing = false
-                await sync(full: false, auto: true)
-                notice = error.localizedDescription + (notice.map { "\n" + $0 } ?? "")
+                // Nothing was applied; the newest followers are already recorded by the first quick check.
+                notice = error.localizedDescription
                 return
             }
             if case Instagram.APIError.rateLimited = cause {
