@@ -1,0 +1,436 @@
++ brew install xcodegen
+[32m==>[0m [1mDownloading bottle manifests[0m
+✔︎ Bottle Manifest xcodegen (2.49.1)
+[32m==>[0m [1mFetching downloads for: [32mxcodegen[39m[0m
+✔︎ Bottle xcodegen (2.49.1)
+[34m==>[0m [1mPouring xcodegen--2.49.1.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/xcodegen/2.49.1: 38 files, 9.8MB
++ xcodegen generate
+⚙️  Generating plists...
+⚙️  Generating project...
+⚙️  Writing project...
+Created project at /Users/runner/work/unfollowers/unfollowers/Unfollowers.xcodeproj
++ xcodebuild -project Unfollowers.xcodeproj -scheme Unfollowers -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath simbuild CODE_SIGNING_ALLOWED=NO build
++ tail -15
+
+RegisterExecutionPolicyException /Users/runner/work/unfollowers/unfollowers/simbuild/Build/Products/Debug-iphonesimulator/Unfollowers.app (in target 'Unfollowers' from project 'Unfollowers')
+    cd /Users/runner/work/unfollowers/unfollowers
+    builtin-RegisterExecutionPolicyException /Users/runner/work/unfollowers/unfollowers/simbuild/Build/Products/Debug-iphonesimulator/Unfollowers.app
+
+Validate /Users/runner/work/unfollowers/unfollowers/simbuild/Build/Products/Debug-iphonesimulator/Unfollowers.app (in target 'Unfollowers' from project 'Unfollowers')
+    cd /Users/runner/work/unfollowers/unfollowers
+    builtin-validationUtility /Users/runner/work/unfollowers/unfollowers/simbuild/Build/Products/Debug-iphonesimulator/Unfollowers.app -infoplist-subpath Info.plist
+
+Touch /Users/runner/work/unfollowers/unfollowers/simbuild/Build/Products/Debug-iphonesimulator/Unfollowers.app (in target 'Unfollowers' from project 'Unfollowers')
+    cd /Users/runner/work/unfollowers/unfollowers
+    /usr/bin/touch -c /Users/runner/work/unfollowers/unfollowers/simbuild/Build/Products/Debug-iphonesimulator/Unfollowers.app
+
+** BUILD SUCCEEDED **
+
++ APP=simbuild/Build/Products/Debug-iphonesimulator/Unfollowers.app
++ ID=dev.testtask.Unfollowers
++ test -d simbuild/Build/Products/Debug-iphonesimulator/Unfollowers.app
++ trap collect EXIT
++ for kind in iPhone iPad
+++ xcrun simctl list devices available -j
+++ KIND=iPhone
+++ python3 -c 'import os,sys,json; d=json.load(sys.stdin)['\''devices'\'']; print(next(x['\''udid'\''] for k,v in d.items() if '\''iOS'\'' in k for x in v if x['\''name'\''].startswith(os.environ['\''KIND'\''])))'
++ DEV=30C6870E-AA68-44A7-B12E-03E531DF4DD1
++ xcrun simctl boot 30C6870E-AA68-44A7-B12E-03E531DF4DD1
++ xcrun simctl bootstatus 30C6870E-AA68-44A7-B12E-03E531DF4DD1 -b
+Monitoring boot status for iPhone 16 Pro (30C6870E-AA68-44A7-B12E-03E531DF4DD1).
+[2026-12-21 23:36:09 +0000] Status=2, isTerminal=NO, Elapsed=00:39.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:33 seconds
+
+[2026-12-21 23:36:10 +0000] Status=2, isTerminal=NO, Elapsed=00:40.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:34 seconds
+
+[2026-12-21 23:36:11 +0000] Status=2, isTerminal=NO, Elapsed=00:41.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:35 seconds
+
+[2026-12-21 23:36:12 +0000] Status=2, isTerminal=NO, Elapsed=00:42.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:36 seconds
+
+[2026-12-21 23:36:13 +0000] Status=2, isTerminal=NO, Elapsed=00:43.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:37 seconds
+
+[2026-12-21 23:36:14 +0000] Status=2, isTerminal=NO, Elapsed=00:44.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:38 seconds
+
+[2026-12-21 23:36:15 +0000] Status=2, isTerminal=NO, Elapsed=00:45.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:39 seconds
+
+[2026-12-21 23:36:16 +0000] Status=2, isTerminal=NO, Elapsed=00:46.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:40 seconds
+
+[2026-12-21 23:36:17 +0000] Status=2, isTerminal=NO, Elapsed=00:47.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:41 seconds
+
+[2026-12-21 23:36:18 +0000] Status=2, isTerminal=NO, Elapsed=00:48.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:42 seconds
+
+[2026-12-21 23:36:19 +0000] Status=2, isTerminal=NO, Elapsed=00:49.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:43 seconds
+
+[2026-12-21 23:36:20 +0000] Status=2, isTerminal=NO, Elapsed=00:50.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:44 seconds
+
+[2026-12-21 23:36:21 +0000] Status=2, isTerminal=NO, Elapsed=00:51.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:45 seconds
+
+[2026-12-21 23:36:26 +0000] Status=2, isTerminal=NO, Elapsed=00:56.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.securityd.KeychainMigrator (KeychainMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:46 seconds
+
+[2026-12-21 23:36:27 +0000] Status=2, isTerminal=NO, Elapsed=00:57.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:50 seconds
+
+[2026-12-21 23:36:27 +0000] Status=2, isTerminal=NO, Elapsed=00:58.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:51 seconds
+
+[2026-12-21 23:36:28 +0000] Status=2, isTerminal=NO, Elapsed=00:58.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:52 seconds
+
+[2026-12-21 23:36:29 +0000] Status=2, isTerminal=NO, Elapsed=01:00.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:53 seconds
+
+[2026-12-21 23:36:30 +0000] Status=2, isTerminal=NO, Elapsed=01:00.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:54 seconds
+
+[2026-12-21 23:36:31 +0000] Status=2, isTerminal=NO, Elapsed=01:02.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:55 seconds
+
+[2026-12-21 23:36:32 +0000] Status=2, isTerminal=NO, Elapsed=01:02.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:56 seconds
+
+[2026-12-21 23:36:33 +0000] Status=2, isTerminal=NO, Elapsed=01:03.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.addressbook.migrator (AddressBookLegacy.migrator)
+		Migration Elapsed:00:57 seconds
+
+[2026-12-21 23:36:34 +0000] Status=2, isTerminal=NO, Elapsed=01:04.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.locationd.migrator (CoreLocationMigrator.migrator) (Concurrent: Running plugin com.apple.MobileSlideShow (MobileSlideShow.migrator, concurrent after com.apple.accounts.migrator))
+		Migration Elapsed:00:58 seconds
+
+[2026-12-21 23:36:35 +0000] Status=2, isTerminal=NO, Elapsed=01:05.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.PreferencesMigrator (PreferencesMigrator.migrator)
+		Migration Elapsed:00:59 seconds
+
+[2026-12-21 23:36:37 +0000] Status=4, isTerminal=NO, Elapsed=01:07.
+	Waiting on System App
+
+[2026-12-21 23:36:37 +0000] Status=4, isTerminal=NO, Elapsed=01:08.
+	Waiting on System App
+
+[2026-12-21 23:36:39 +0000] Status=4, isTerminal=NO, Elapsed=01:09.
+	Waiting on System App
+
+[2026-12-21 23:36:44 +0000] Status=4294967295, isTerminal=YES, Elapsed=01:15.
+	Finished
+
++ xcrun simctl install 30C6870E-AA68-44A7-B12E-03E531DF4DD1 simbuild/Build/Products/Debug-iphonesimulator/Unfollowers.app
++ sleep 20
++ show 30C6870E-AA68-44A7-B12E-03E531DF4DD1 iPhone-start
++ local dev=30C6870E-AA68-44A7-B12E-03E531DF4DD1 name=iPhone-start
++ shift 2
++ for try in 1 2 3 4
++ xcrun simctl terminate 30C6870E-AA68-44A7-B12E-03E531DF4DD1 dev.testtask.Unfollowers
+An error was encountered processing the command (domain=NSPOSIXErrorDomain, code=3):
+Simulator device failed to terminate dev.testtask.Unfollowers.
+found nothing to terminate
+Underlying error (domain=NSPOSIXErrorDomain, code=3):
+	The request to terminate "dev.testtask.Unfollowers" failed. found nothing to terminate
+	found nothing to terminate
++ true
++ sleep 2
++ xcrun simctl launch 30C6870E-AA68-44A7-B12E-03E531DF4DD1 dev.testtask.Unfollowers
+dev.testtask.Unfollowers: 5342
++ sleep 10
++ xcrun simctl spawn 30C6870E-AA68-44A7-B12E-03E531DF4DD1 launchctl list
++ grep dev.testtask.Unfollowers
+5342	0	UIKitApplication:dev.testtask.Unfollowers[87bd][rb-legacy]
++ xcrun simctl io 30C6870E-AA68-44A7-B12E-03E531DF4DD1 screenshot out/iPhone-start.png
+Detected file type 'PNG' from extension
+Wrote screenshot to: out/iPhone-start.png
++ echo 'SHOWN iPhone-start on try 1'
+SHOWN iPhone-start on try 1
++ return 0
++ for tab in 0 1 2
++ show 30C6870E-AA68-44A7-B12E-03E531DF4DD1 iPhone-demo-0 -demo YES -tab 0
++ local dev=30C6870E-AA68-44A7-B12E-03E531DF4DD1 name=iPhone-demo-0
++ shift 2
++ for try in 1 2 3 4
++ xcrun simctl terminate 30C6870E-AA68-44A7-B12E-03E531DF4DD1 dev.testtask.Unfollowers
++ sleep 2
++ xcrun simctl launch 30C6870E-AA68-44A7-B12E-03E531DF4DD1 dev.testtask.Unfollowers -demo YES -tab 0
+dev.testtask.Unfollowers: 6244
++ sleep 10
++ xcrun simctl spawn 30C6870E-AA68-44A7-B12E-03E531DF4DD1 launchctl list
++ grep dev.testtask.Unfollowers
+6244	0	UIKitApplication:dev.testtask.Unfollowers[94c5][rb-legacy]
++ xcrun simctl io 30C6870E-AA68-44A7-B12E-03E531DF4DD1 screenshot out/iPhone-demo-0.png
+Detected file type 'PNG' from extension
+Wrote screenshot to: out/iPhone-demo-0.png
++ echo 'SHOWN iPhone-demo-0 on try 1'
+SHOWN iPhone-demo-0 on try 1
++ return 0
++ for tab in 0 1 2
++ show 30C6870E-AA68-44A7-B12E-03E531DF4DD1 iPhone-demo-1 -demo YES -tab 1
++ local dev=30C6870E-AA68-44A7-B12E-03E531DF4DD1 name=iPhone-demo-1
++ shift 2
++ for try in 1 2 3 4
++ xcrun simctl terminate 30C6870E-AA68-44A7-B12E-03E531DF4DD1 dev.testtask.Unfollowers
++ sleep 2
++ xcrun simctl launch 30C6870E-AA68-44A7-B12E-03E531DF4DD1 dev.testtask.Unfollowers -demo YES -tab 1
+dev.testtask.Unfollowers: 7912
++ sleep 10
++ xcrun simctl spawn 30C6870E-AA68-44A7-B12E-03E531DF4DD1 launchctl list
++ grep dev.testtask.Unfollowers
+7912	0	UIKitApplication:dev.testtask.Unfollowers[1b84][rb-legacy]
++ xcrun simctl io 30C6870E-AA68-44A7-B12E-03E531DF4DD1 screenshot out/iPhone-demo-1.png
+Detected file type 'PNG' from extension
+Wrote screenshot to: out/iPhone-demo-1.png
++ echo 'SHOWN iPhone-demo-1 on try 1'
+SHOWN iPhone-demo-1 on try 1
++ return 0
++ for tab in 0 1 2
++ show 30C6870E-AA68-44A7-B12E-03E531DF4DD1 iPhone-demo-2 -demo YES -tab 2
++ local dev=30C6870E-AA68-44A7-B12E-03E531DF4DD1 name=iPhone-demo-2
++ shift 2
++ for try in 1 2 3 4
++ xcrun simctl terminate 30C6870E-AA68-44A7-B12E-03E531DF4DD1 dev.testtask.Unfollowers
++ sleep 2
++ xcrun simctl launch 30C6870E-AA68-44A7-B12E-03E531DF4DD1 dev.testtask.Unfollowers -demo YES -tab 2
+dev.testtask.Unfollowers: 8510
++ sleep 10
++ grep dev.testtask.Unfollowers
++ xcrun simctl spawn 30C6870E-AA68-44A7-B12E-03E531DF4DD1 launchctl list
+8510	0	UIKitApplication:dev.testtask.Unfollowers[ddf9][rb-legacy]
++ xcrun simctl io 30C6870E-AA68-44A7-B12E-03E531DF4DD1 screenshot out/iPhone-demo-2.png
+Detected file type 'PNG' from extension
+Wrote screenshot to: out/iPhone-demo-2.png
++ echo 'SHOWN iPhone-demo-2 on try 1'
+SHOWN iPhone-demo-2 on try 1
++ return 0
++ collect
++ cp '/Users/runner/Library/Logs/DiagnosticReports/Unfollowers*' out/
+cp: /Users/runner/Library/Logs/DiagnosticReports/Unfollowers*: No such file or directory
++ true
++ xcrun simctl spawn 30C6870E-AA68-44A7-B12E-03E531DF4DD1 log show --last 4m --style compact --predicate 'process == "Unfollowers" OR (process == "SpringBoard" AND eventMessage CONTAINS "Unfollowers")'
++ tail -400
+getpwuid_r did not find a match for uid 501
++ xcrun simctl shutdown 30C6870E-AA68-44A7-B12E-03E531DF4DD1
++ for kind in iPhone iPad
+++ xcrun simctl list devices available -j
+++ KIND=iPad
+++ python3 -c 'import os,sys,json; d=json.load(sys.stdin)['\''devices'\'']; print(next(x['\''udid'\''] for k,v in d.items() if '\''iOS'\'' in k for x in v if x['\''name'\''].startswith(os.environ['\''KIND'\''])))'
++ DEV=15AEE760-FBC0-4640-95D2-C1270520F699
++ xcrun simctl boot 15AEE760-FBC0-4640-95D2-C1270520F699
++ xcrun simctl bootstatus 15AEE760-FBC0-4640-95D2-C1270520F699 -b
+Monitoring boot status for iPad Pro 11-inch (M4) (15AEE760-FBC0-4640-95D2-C1270520F699).
+[2026-12-21 23:41:06 +0000] Status=2, isTerminal=NO, Elapsed=00:40.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:31 seconds
+
+[2026-12-21 23:41:07 +0000] Status=2, isTerminal=NO, Elapsed=00:41.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.-0LaunchServicesMigrator (00LaunchServicesMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:32 seconds
+
+[2026-12-21 23:41:12 +0000] Status=2, isTerminal=NO, Elapsed=00:46.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.securityd.KeychainMigrator (KeychainMigrator.migrator, user-agnostic)
+		Migration Elapsed:00:33 seconds
+
+[2026-12-21 23:41:12 +0000] Status=2, isTerminal=NO, Elapsed=00:47.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:37 seconds
+
+[2026-12-21 23:41:13 +0000] Status=2, isTerminal=NO, Elapsed=00:47.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:38 seconds
+
+[2026-12-21 23:41:14 +0000] Status=2, isTerminal=NO, Elapsed=00:48.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:38 seconds
+
+[2026-12-21 23:41:15 +0000] Status=2, isTerminal=NO, Elapsed=00:49.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:39 seconds
+
+[2026-12-21 23:41:17 +0000] Status=2, isTerminal=NO, Elapsed=00:51.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.migrator (MCProfile.migrator, user-agnostic)
+		Migration Elapsed:00:40 seconds
+
+[2026-12-21 23:41:17 +0000] Status=2, isTerminal=NO, Elapsed=00:51.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.dataaccess.migrator (DAAccount.migrator)
+		Migration Elapsed:00:42 seconds
+
+[2026-12-21 23:41:19 +0000] Status=2, isTerminal=NO, Elapsed=00:53.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.PreferencesMigrator (PreferencesMigrator.migrator)
+		Migration Elapsed:00:43 seconds
+
+[2026-12-21 23:41:21 +0000] Status=2, isTerminal=NO, Elapsed=00:55.
+	Waiting on Data Migration
+		Reason:Running plugin com.apple.managedconfiguration.cleanup.migrator (MCCleanup.migrator)
+		Migration Elapsed:00:44 seconds
+
+[2026-12-21 23:41:22 +0000] Status=4, isTerminal=NO, Elapsed=00:56.
+	Waiting on System App
+
+[2026-12-21 23:41:25 +0000] Status=4294967295, isTerminal=YES, Elapsed=00:59.
+	Finished
+
++ xcrun simctl install 15AEE760-FBC0-4640-95D2-C1270520F699 simbuild/Build/Products/Debug-iphonesimulator/Unfollowers.app
++ sleep 20
++ show 15AEE760-FBC0-4640-95D2-C1270520F699 iPad-start
++ local dev=15AEE760-FBC0-4640-95D2-C1270520F699 name=iPad-start
++ shift 2
++ for try in 1 2 3 4
++ xcrun simctl terminate 15AEE760-FBC0-4640-95D2-C1270520F699 dev.testtask.Unfollowers
+An error was encountered processing the command (domain=NSPOSIXErrorDomain, code=3):
+Simulator device failed to terminate dev.testtask.Unfollowers.
+found nothing to terminate
+Underlying error (domain=NSPOSIXErrorDomain, code=3):
+	The request to terminate "dev.testtask.Unfollowers" failed. found nothing to terminate
+	found nothing to terminate
++ true
++ sleep 2
++ xcrun simctl launch 15AEE760-FBC0-4640-95D2-C1270520F699 dev.testtask.Unfollowers
+dev.testtask.Unfollowers: 12040
++ sleep 10
++ xcrun simctl spawn 15AEE760-FBC0-4640-95D2-C1270520F699 launchctl list
++ grep dev.testtask.Unfollowers
+12040	0	UIKitApplication:dev.testtask.Unfollowers[1801][rb-legacy]
++ xcrun simctl io 15AEE760-FBC0-4640-95D2-C1270520F699 screenshot out/iPad-start.png
+Detected file type 'PNG' from extension
+Wrote screenshot to: out/iPad-start.png
++ echo 'SHOWN iPad-start on try 1'
+SHOWN iPad-start on try 1
++ return 0
++ for tab in 0 1 2
++ show 15AEE760-FBC0-4640-95D2-C1270520F699 iPad-demo-0 -demo YES -tab 0
++ local dev=15AEE760-FBC0-4640-95D2-C1270520F699 name=iPad-demo-0
++ shift 2
++ for try in 1 2 3 4
++ xcrun simctl terminate 15AEE760-FBC0-4640-95D2-C1270520F699 dev.testtask.Unfollowers
++ sleep 2
++ xcrun simctl launch 15AEE760-FBC0-4640-95D2-C1270520F699 dev.testtask.Unfollowers -demo YES -tab 0
+dev.testtask.Unfollowers: 12758
++ sleep 10
++ xcrun simctl spawn 15AEE760-FBC0-4640-95D2-C1270520F699 launchctl list
++ grep dev.testtask.Unfollowers
+12758	0	UIKitApplication:dev.testtask.Unfollowers[4aad][rb-legacy]
++ xcrun simctl io 15AEE760-FBC0-4640-95D2-C1270520F699 screenshot out/iPad-demo-0.png
+Detected file type 'PNG' from extension
+Wrote screenshot to: out/iPad-demo-0.png
++ echo 'SHOWN iPad-demo-0 on try 1'
+SHOWN iPad-demo-0 on try 1
++ return 0
++ for tab in 0 1 2
++ show 15AEE760-FBC0-4640-95D2-C1270520F699 iPad-demo-1 -demo YES -tab 1
++ local dev=15AEE760-FBC0-4640-95D2-C1270520F699 name=iPad-demo-1
++ shift 2
++ for try in 1 2 3 4
++ xcrun simctl terminate 15AEE760-FBC0-4640-95D2-C1270520F699 dev.testtask.Unfollowers
++ sleep 2
++ xcrun simctl launch 15AEE760-FBC0-4640-95D2-C1270520F699 dev.testtask.Unfollowers -demo YES -tab 1
+dev.testtask.Unfollowers: 14057
++ sleep 10
++ xcrun simctl spawn 15AEE760-FBC0-4640-95D2-C1270520F699 launchctl list
++ grep dev.testtask.Unfollowers
+14057	0	UIKitApplication:dev.testtask.Unfollowers[7100][rb-legacy]
++ xcrun simctl io 15AEE760-FBC0-4640-95D2-C1270520F699 screenshot out/iPad-demo-1.png
+Detected file type 'PNG' from extension
+Wrote screenshot to: out/iPad-demo-1.png
++ echo 'SHOWN iPad-demo-1 on try 1'
+SHOWN iPad-demo-1 on try 1
++ return 0
++ for tab in 0 1 2
++ show 15AEE760-FBC0-4640-95D2-C1270520F699 iPad-demo-2 -demo YES -tab 2
++ local dev=15AEE760-FBC0-4640-95D2-C1270520F699 name=iPad-demo-2
++ shift 2
++ for try in 1 2 3 4
++ xcrun simctl terminate 15AEE760-FBC0-4640-95D2-C1270520F699 dev.testtask.Unfollowers
++ sleep 2
++ xcrun simctl launch 15AEE760-FBC0-4640-95D2-C1270520F699 dev.testtask.Unfollowers -demo YES -tab 2
+dev.testtask.Unfollowers: 14640
++ sleep 10
++ xcrun simctl spawn 15AEE760-FBC0-4640-95D2-C1270520F699 launchctl list
++ grep dev.testtask.Unfollowers
+14640	0	UIKitApplication:dev.testtask.Unfollowers[5163][rb-legacy]
++ xcrun simctl io 15AEE760-FBC0-4640-95D2-C1270520F699 screenshot out/iPad-demo-2.png
+Detected file type 'PNG' from extension
+Wrote screenshot to: out/iPad-demo-2.png
++ echo 'SHOWN iPad-demo-2 on try 1'
+SHOWN iPad-demo-2 on try 1
++ return 0
++ collect
++ cp '/Users/runner/Library/Logs/DiagnosticReports/Unfollowers*' out/
+cp: /Users/runner/Library/Logs/DiagnosticReports/Unfollowers*: No such file or directory
++ true
++ xcrun simctl spawn 15AEE760-FBC0-4640-95D2-C1270520F699 log show --last 4m --style compact --predicate 'process == "Unfollowers" OR (process == "SpringBoard" AND eventMessage CONTAINS "Unfollowers")'
++ tail -400
+getpwuid_r did not find a match for uid 501
++ xcrun simctl shutdown 15AEE760-FBC0-4640-95D2-C1270520F699
++ collect
++ cp '/Users/runner/Library/Logs/DiagnosticReports/Unfollowers*' out/
+cp: /Users/runner/Library/Logs/DiagnosticReports/Unfollowers*: No such file or directory
++ true
++ xcrun simctl spawn 15AEE760-FBC0-4640-95D2-C1270520F699 log show --last 4m --style compact --predicate 'process == "Unfollowers" OR (process == "SpringBoard" AND eventMessage CONTAINS "Unfollowers")'
++ tail -400
+An error was encountered processing the command (domain=com.apple.CoreSimulator.SimError, code=405):
+Process spawn via launchd failed because device is not booted.
+Underlying error (domain=com.apple.SimLaunchHostService.RequestError, code=3):
+	Bad or unknown session: com.apple.CoreSimulator.SimDevice.15AEE760-FBC0-4640-95D2-C1270520F699
