@@ -70,7 +70,7 @@ final class Store: ObservableObject {
             self.error = error.localizedDescription
             return
         }
-        for key in ["igAccount", "igUserID", "igFollowing", "igEmptySeen", "igRecent", "igLastQuick"] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["igAccount", "igUserID", "igFollowing", "igEmptySeen", "igRecent", "igLastQuick", "igLarge"] { UserDefaults.standard.removeObject(forKey: key) }
         unreadable = false; real = Tracker(); tracker = real; following = []; account = nil; error = nil; notice = nil
     }
 
@@ -93,7 +93,7 @@ final class Store: ObservableObject {
         Task {
             try? await Task.sleep(nanoseconds: 30_000_000_000)
             guard connected, !syncing else { return }
-            await sync(full: shouldCheckFully, auto: true)
+            start(full: shouldCheckFully, auto: true)
         }
     }
 
@@ -107,7 +107,7 @@ final class Store: ObservableObject {
         let lastQuick = UserDefaults.standard.double(forKey: "igLastQuick")
         let last = max(real.lastSync?.timeIntervalSince1970 ?? 0, lastQuick)
         guard Date.now.timeIntervalSince1970 - last > Self.autoInterval else { return }
-        await sync(full: shouldCheckFully, auto: true)
+        start(full: shouldCheckFully, auto: true)
     }
 
     /// The newest followers seen by the last check, newest first: the base for the next quick check.
@@ -120,8 +120,17 @@ final class Store: ObservableObject {
     /// Automatic checks: full for small accounts and for the very first load (its size is unknown yet);
     /// large accounts, and those already known to be large, get the quick check.
     private var shouldCheckFully: Bool {
-        real.history.isEmpty ? recentWindow.isEmpty : real.followersCount <= Self.fullLimit
+        real.history.isEmpty ? !UserDefaults.standard.bool(forKey: "igLarge") : real.followersCount <= Self.fullLimit
     }
+
+    private var running: Task<Void, Never>?
+
+    /// Runs a check that `stop()` can interrupt between pages.
+    func start(full: Bool, auto: Bool = false) {
+        guard !syncing else { return }
+        running = Task { await sync(full: full, auto: auto) }
+    }
+    func stop() { progress = "Останавливаю…"; running?.cancel() }
 
     /// Large accounts without an archive are followed through their newest followers.
     var watchingRecentOnly: Bool { real.history.isEmpty && !recentWindow.isEmpty }
@@ -146,8 +155,6 @@ final class Store: ObservableObject {
     func sync(full: Bool = true, auto: Bool = false) async {
         guard !syncing, !isDemo else { return }
         if unreadable { error = Self.unreadableText; return }
-        // A quick check needs something to compare with; without it, do the full one.
-        let full = full || (!auto && real.history.isEmpty && recentWindow.isEmpty)
         if let until = blockedUntil {
             error = "Instagram ограничил запросы. Следующая попытка после \(until.formatted(date: .abbreviated, time: .shortened))."
             return
@@ -190,6 +197,8 @@ final class Store: ObservableObject {
             UserDefaults.standard.set(username, forKey: "igAccount")
             account = username
             if !isDemo { tracker = real }
+        } catch is CancellationError {
+            notice = "Загрузка остановлена. Статистика не изменена."
         } catch let e as SyncError {
             switch e {
             case .incomplete(let got, let exp): error = "Список загрузился не полностью (\(got) из \(exp)). Статистика не изменена, попробуйте позже."
@@ -203,6 +212,7 @@ final class Store: ObservableObject {
             let cause = (error as? InstagramSession.Failure)?.cause ?? error
             if case Instagram.APIError.notLoggedIn = cause { connected = false }
             if case Instagram.APIError.largeAccount = cause {
+                UserDefaults.standard.set(true, forKey: "igLarge")
                 // Nothing was applied; follow the newest followers instead, right away.
                 syncing = false
                 await sync(full: false, auto: true)

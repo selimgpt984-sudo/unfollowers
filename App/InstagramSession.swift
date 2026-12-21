@@ -158,6 +158,7 @@ enum InstagramSession {
         let username = await web.username(of: id)
         var got = 0
         let page: (String?) async throws -> Instagram.Page = { cursor in
+            try Task.checkCancellation()
             if cursor != nil { try await Task.sleep(nanoseconds: UInt64.random(in: 1_200_000_000...2_500_000_000)) }
             let page = try Instagram.parseFollowersPage(try await get(Instagram.followersURL(userID: id, maxID: cursor), "подписчики", web))
             got += page.users.count
