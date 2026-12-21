@@ -1,0 +1,290 @@
++ brew install ffmpeg
+[32m==>[0m [1mDownloading bottle manifests[0m
+✔︎ Bottle Manifest ffmpeg (9.1_1)
+[34m==>[0m [1mWould install 1 formula:[0m
+ffmpeg 9.1_1 (22.3MB)
+[34m==>[0m [1mWould install 11 dependencies for ffmpeg:[0m
+dav1d        1.5.5
+mpg123       1.34.1
+lame         4.1
+libvmaf      3.2.1
+libvpx       1.17.0
+opus         1.6.1
+sdl3         3.4.22
+sdl2-compat  2.32.76
+svt-av1      4.3.0
+x264         r3222
+x265         4.4
+[32m==>[0m [1mFetching downloads for: [32mffmpeg[39m[0m
+✔︎ Bottle Manifest dav1d (1.5.5)
+✔︎ Bottle Manifest mpg123 (1.34.1)
+✔︎ Bottle Manifest lame (4.1)
+✔︎ Bottle Manifest libvmaf (3.2.1)
+✔︎ Bottle Manifest libvpx (1.17.0)
+✔︎ Bottle Manifest opus (1.6.1)
+✔︎ Bottle Manifest sdl3 (3.4.22)
+✔︎ Bottle mpg123 (1.34.1)
+✔︎ Bottle dav1d (1.5.5)
+✔︎ Bottle lame (4.1)
+✔︎ Bottle libvmaf (3.2.1)
+✔︎ Bottle Manifest sdl2-compat (2.32.76)
+✔︎ Bottle opus (1.6.1)
+✔︎ Bottle Manifest svt-av1 (4.3.0)
+✔︎ Bottle ffmpeg (9.1_1)
+✔︎ Bottle Manifest x264 (r3222)
+✔︎ Bottle Manifest x265 (4.4)
+✔︎ Bottle libvpx (1.17.0)
+✔︎ Bottle sdl2-compat (2.32.76)
+✔︎ Bottle x264 (r3222)
+✔︎ Bottle sdl3 (3.4.22)
+✔︎ Bottle svt-av1 (4.3.0)
+✔︎ Bottle x265 (4.4)
+[32m==>[0m [1mInstalling dependencies for ffmpeg:[0m [32mdav1d[39m, [32mmpg123[39m, [32mlame[39m, [32mlibvmaf[39m, [32mlibvpx[39m, [32mopus[39m, [32msdl3[39m, [32msdl2-compat[39m, [32msvt-av1[39m, [32mx264[39m and [32mx265[39m[0m
+[32m==>[0m [1mInstalling ffmpeg dependency: [32mdav1d[39m (1.5.5)[0m
+[34m==>[0m [1mPouring dav1d--1.5.5.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/dav1d/1.5.5: 16 files, 978.3KB
+[32m==>[0m [1mInstalling ffmpeg dependency: [32mmpg123[39m (1.34.1)[0m
+[34m==>[0m [1mPouring mpg123--1.34.1.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/mpg123/1.34.1: 34 files, 2MB
+[32m==>[0m [1mInstalling ffmpeg dependency: [32mlame[39m (4.1)[0m
+[34m==>[0m [1mPouring lame--4.1.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/lame/4.1: 35 files, 2.3MB
+[32m==>[0m [1mInstalling ffmpeg dependency: [32mlibvmaf[39m (3.2.1)[0m
+[34m==>[0m [1mPouring libvmaf--3.2.1.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/libvmaf/3.2.1: 243 files, 8.2MB
+[32m==>[0m [1mInstalling ffmpeg dependency: [32mlibvpx[39m (1.17.0)[0m
+[34m==>[0m [1mPouring libvpx--1.17.0.arm64_sequoia.bottle.1.tar.gz[0m
+🍺  /opt/homebrew/Cellar/libvpx/1.17.0: 22 files, 4.4MB
+[32m==>[0m [1mInstalling ffmpeg dependency: [32mopus[39m (1.6.1)[0m
+[34m==>[0m [1mPouring opus--1.6.1.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/opus/1.6.1: 16 files, 1.1MB
+[32m==>[0m [1mInstalling ffmpeg dependency: [32msdl3[39m (3.4.22)[0m
+[34m==>[0m [1mPouring sdl3--3.4.22.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/sdl3/3.4.22: 103 files, 6.3MB
+[32m==>[0m [1mInstalling ffmpeg dependency: [32msdl2-compat[39m (2.32.76)[0m
+[34m==>[0m [1mPouring sdl2-compat--2.32.76.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/sdl2-compat/2.32.76: 117 files, 3.3MB
+[32m==>[0m [1mInstalling ffmpeg dependency: [32msvt-av1[39m (4.3.0)[0m
+[34m==>[0m [1mPouring svt-av1--4.3.0.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/svt-av1/4.3.0: 23 files, 3.4MB
+[32m==>[0m [1mInstalling ffmpeg dependency: [32mx264[39m (r3222)[0m
+[34m==>[0m [1mPouring x264--r3222.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/x264/r3222: 12 files, 4.4MB
+[32m==>[0m [1mInstalling ffmpeg dependency: [32mx265[39m (4.4)[0m
+[34m==>[0m [1mPouring x265--4.4.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/x265/4.4: 12 files, 17.8MB
+[32m==>[0m [1mInstalling [32mffmpeg[39m[0m
+[34m==>[0m [1mPouring ffmpeg--9.1_1.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/ffmpeg/9.1_1: 291 files, 55.8MB
+[32m==>[0m [1mCaveats[0m
+[34m==>[0m [1mffmpeg[0m
+ffmpeg-full includes additional tools and libraries that are not included in the regular ffmpeg formula.
++ npm ci
+
+added 80 packages, and audited 81 packages in 1s
+
+4 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities
++ npm test
+
+> wa-bridge@0.1.0 test
+> node --test test/*.test.js
+
+TAP version 13
+# Subtest: no token -> 401, wrong token -> 401
+ok 1 - no token -> 401, wrong token -> 401
+  ---
+  duration_ms: 16.463917
+  type: 'test'
+  ...
+# Subtest: chats are closed until connected
+ok 2 - chats are closed until connected
+  ---
+  duration_ms: 3.12825
+  type: 'test'
+  ...
+# Subtest: login gives QR png, demo scan connects, status updates over websocket
+ok 3 - login gives QR png, demo scan connects, status updates over websocket
+  ---
+  duration_ms: 145.239125
+  type: 'test'
+  ...
+# Subtest: websocket without token is rejected
+ok 4 - websocket without token is rejected
+  ---
+  duration_ms: 2.480333
+  type: 'test'
+  ...
+# Subtest: chat list, messages, contacts
+ok 5 - chat list, messages, contacts
+  ---
+  duration_ms: 13.494417
+  type: 'test'
+  ...
+# Subtest: send text: appears in chat, gets a reply over websocket
+ok 6 - send text: appears in chat, gets a reply over websocket
+  ---
+  duration_ms: 3005.828667
+  type: 'test'
+  ...
+# Subtest: bad input is rejected, nothing is stored
+ok 7 - bad input is rejected, nothing is stored
+  ---
+  duration_ms: 9.552417
+  type: 'test'
+  ...
+# Subtest: voice: m4a from the watch is converted and accepted; garbage is rejected
+ok 8 - voice: m4a from the watch is converted and accepted; garbage is rejected
+  ---
+  duration_ms: 166.290625
+  type: 'test'
+  ...
+# Subtest: malformed requests do not stop the bridge
+ok 9 - malformed requests do not stop the bridge
+  ---
+  duration_ms: 4.9935
+  type: 'test'
+  ...
+# Subtest: logout disconnects and closes the chats again
+ok 10 - logout disconnects and closes the chats again
+  ---
+  duration_ms: 1.556167
+  type: 'test'
+  ...
+# store: snapshot not saved: ENOENT: no such file or directory, open '/var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/wab-tFlIYY/store-demo.json.tmp'
+# store: snapshot not saved: ENOENT: no such file or directory, open '/var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/wab-tFlIYY/store-demo.json.tmp'
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6588.828167
++ sleep 3
++ MODE=demo
++ PORT=8787
++ BRIDGE_TOKEN=ci-demo-token-0123456789
++ nohup node src/server.js
++ curl -sf http://127.0.0.1:8787/health
+{"ok":true,"mode":"demo"}+ brew install xcodegen
+[32m==>[0m [1mDownloading bottle manifests[0m
+✔︎ Bottle Manifest xcodegen (2.49.1)
+[32m==>[0m [1mFetching downloads for: [32mxcodegen[39m[0m
+✔︎ Bottle xcodegen (2.49.1)
+[34m==>[0m [1mPouring xcodegen--2.49.1.arm64_sequoia.bottle.tar.gz[0m
+🍺  /opt/homebrew/Cellar/xcodegen/2.49.1: 38 files, 9.8MB
++ xcodegen generate
+⚙️  Generating plists...
+⚙️  Generating project...
+⚙️  Writing project...
+Created project at /Users/runner/work/unfollowers/unfollowers/WhatsAppWatch/WhatsAppWatch.xcodeproj
++ xcodebuild -project WhatsAppWatch.xcodeproj -scheme WAPhone -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath simbuild CODE_SIGNING_ALLOWED=NO build
++ tail -5
+    cd /Users/runner/work/unfollowers/unfollowers/WhatsAppWatch
+    /usr/bin/touch -c /Users/runner/work/unfollowers/unfollowers/WhatsAppWatch/simbuild/Build/Products/Debug-iphonesimulator/WAPhone.app
+
+** BUILD SUCCEEDED **
+
++ mkdir -p out
++ xcrun simctl list devices available
++ grep -E 'iPhone|Watch'
++ head -20
+    iPhone 16 Pro (30C6870E-AA68-44A7-B12E-03E531DF4DD1) (Shutdown) 
+    iPhone 16 Pro Max (AB3D0BD7-4F97-49BB-9179-48D677108F9A) (Shutdown) 
+    iPhone 16e (1DAC3B5B-604D-45E4-8EFE-4BD68EF20B1E) (Shutdown) 
+    iPhone 16 (124A5207-8557-4449-A3CD-D20DDB70528D) (Shutdown) 
+    iPhone 16 Plus (E227BA9E-C9EF-49A6-9262-AE26424B9E35) (Shutdown) 
+    iPhone SE (3rd generation) (FAEF6A23-0D55-4EAC-ACE3-5FE0CA27273A) (Shutdown) 
+    iPhone 16 Pro (E09DEFCD-1C96-4BF9-98BB-63A7C5BC5EE2) (Shutdown) 
+    iPhone 16 Pro Max (354D33A9-1E8A-4FB3-8F41-F9E33903C7D4) (Shutdown) 
+    iPhone 16e (85AE23BB-367A-4ABA-9EA4-74AEDDF6F211) (Shutdown) 
+    iPhone 16 (8A4C9D8C-6068-471F-9CB4-4652EBCA02EB) (Shutdown) 
+    iPhone 16 Plus (4F25EC6C-539B-4FD5-B775-DF74795C4D1C) (Shutdown) 
+    iPhone SE (3rd generation) (FD909760-1CCA-4103-9DF8-B83879C231FD) (Shutdown) 
+    iPhone 17 Pro (22A3F6D4-B362-4146-A5F9-95C03B40E1BB) (Shutdown) 
+    iPhone 17 Pro Max (044796AC-9000-4E6D-A32A-00D7015C660B) (Shutdown) 
+    iPhone Air (5FDE8901-0F19-4842-BD93-2FAD56E38A95) (Shutdown) 
+    iPhone 17 (E4B14BF8-739B-4D73-AC1E-F45AA5C4CC47) (Shutdown) 
+    iPhone 16 Pro (471948D5-ECE5-48C1-A170-754BF3D18DDE) (Shutdown) 
+    iPhone 16 Pro Max (54B1A2D7-83AE-4598-8629-1098A98A0D06) (Shutdown) 
+    iPhone 16e (82A68CB8-C92B-4CCC-93E3-8D738B28B587) (Shutdown) 
+    iPhone 16 (0DF364F0-E2D3-4786-AAE8-0D9D420B7924) (Shutdown) 
+++ xcrun simctl list devices available -j
+++ python3 -c 'import sys,json; d=json.load(sys.stdin)['\''devices'\'']; print(next(x['\''udid'\''] for k,v in d.items() if '\''iOS'\'' in k for x in v if x['\''name'\'']=='\''iPhone 16 Pro'\''))'
++ PHONE=30C6870E-AA68-44A7-B12E-03E531DF4DD1
+++ xcrun simctl list devices available -j
+++ python3 -c 'import sys,json; d=json.load(sys.stdin)['\''devices'\'']; print(next(x['\''udid'\''] for k,v in d.items() if '\''watchOS'\'' in k for x in v if '\''Series 10'\'' in x['\''name'\''] and '\''46'\'' in x['\''name'\'']))'
++ WATCH=756462CB-FDBE-42EE-9166-3087C208F5D3
++ echo 'phone=30C6870E-AA68-44A7-B12E-03E531DF4DD1 watch=756462CB-FDBE-42EE-9166-3087C208F5D3'
+phone=30C6870E-AA68-44A7-B12E-03E531DF4DD1 watch=756462CB-FDBE-42EE-9166-3087C208F5D3
++ xcrun simctl pair 756462CB-FDBE-42EE-9166-3087C208F5D3 30C6870E-AA68-44A7-B12E-03E531DF4DD1
+9686288F-6BAB-4544-B64E-D40233B6E243
++ xcrun simctl boot 30C6870E-AA68-44A7-B12E-03E531DF4DD1
++ xcrun simctl boot 756462CB-FDBE-42EE-9166-3087C208F5D3
++ xcrun simctl bootstatus 30C6870E-AA68-44A7-B12E-03E531DF4DD1 -b
+Monitoring boot status for iPhone 16 Pro (30C6870E-AA68-44A7-B12E-03E531DF4DD1).
+[2026-12-21 23:42:08 +0000] Status=4294967295, isTerminal=YES, Elapsed=01:25.
+	Finished
+
++ xcrun simctl bootstatus 756462CB-FDBE-42EE-9166-3087C208F5D3 -b
+Monitoring boot status for Apple Watch Series 10 (46mm) (756462CB-FDBE-42EE-9166-3087C208F5D3).
+Device already booted, nothing to do.
+
++ xcrun simctl install 30C6870E-AA68-44A7-B12E-03E531DF4DD1 simbuild/Build/Products/Debug-iphonesimulator/WAPhone.app
++ xcrun simctl install 756462CB-FDBE-42EE-9166-3087C208F5D3 simbuild/Build/Products/Debug-watchsimulator/WAWatch.app
++ H='Authorization: Bearer ci-demo-token-0123456789'
++ xcrun simctl launch 756462CB-FDBE-42EE-9166-3087C208F5D3 dev.testtask.wawatch.watchkitapp -WA_URL http://127.0.0.1:8787 -WA_TOKEN ci-demo-token-0123456789
+dev.testtask.wawatch.watchkitapp: 6861
++ xcrun simctl launch 30C6870E-AA68-44A7-B12E-03E531DF4DD1 dev.testtask.wawatch -WA_URL http://127.0.0.1:8787 -WA_TOKEN ci-demo-token-0123456789
+dev.testtask.wawatch: 22093
++ sleep 8
++ xcrun simctl io 30C6870E-AA68-44A7-B12E-03E531DF4DD1 screenshot out/phone-1-disconnected.png
+Detected file type 'PNG' from extension
+Wrote screenshot to: out/phone-1-disconnected.png
++ xcrun simctl io 756462CB-FDBE-42EE-9166-3087C208F5D3 screenshot out/watch-1-disconnected.png
+Detected file type 'PNG' from extension
+Wrote screenshot to: out/watch-1-disconnected.png
++ xcrun simctl io 756462CB-FDBE-42EE-9166-3087C208F5D3 recordVideo --codec h264 out/watch.mp4
++ xcrun simctl io 30C6870E-AA68-44A7-B12E-03E531DF4DD1 recordVideo --codec h264 out/phone.mp4
++ curl -sf -XPOST -H 'Authorization: Bearer ci-demo-token-0123456789' http://127.0.0.1:8787/api/login
+{"mode":"demo","state":"qr","me":null,"hasQr":true}+ sleep 6
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
+IOServiceMatchingfailed for: AppleM2ScalerParavirtDriver
++ xcrun simctl io 30C6870E-AA68-44A7-B12E-03E531DF4DD1 screenshot out/phone-2-qr.png
+Recording started
+Recording started
+Detected file type 'PNG' from extension
+Wrote screenshot to: out/phone-2-qr.png
++ xcrun simctl io 756462CB-FDBE-42EE-9166-3087C208F5D3 screenshot out/watch-2-qr.png
+Detected file type 'PNG' from extension
+Wrote screenshot to: out/watch-2-qr.png
++ curl -sf -XPOST -H 'Authorization: Bearer ci-demo-token-0123456789' http://127.0.0.1:8787/api/demo/confirm
+{"ok":true}+ sleep 8
++ xcrun simctl io 30C6870E-AA68-44A7-B12E-03E531DF4DD1 screenshot out/phone-3-connected.png
+Detected file type 'PNG' from extension
+Wrote screenshot to: out/phone-3-connected.png
++ xcrun simctl io 756462CB-FDBE-42EE-9166-3087C208F5D3 screenshot out/watch-3-connected.png
+Detected file type 'PNG' from extension
+Wrote screenshot to: out/watch-3-connected.png
++ curl -sf -XPOST -H 'Authorization: Bearer ci-demo-token-0123456789' -d '{"text":"проверка"}' http://127.0.0.1:8787/api/chats/79000000001%40s.whatsapp.net/text
+{"message":{"id":"demo-out-17978970246418tj5","fromMe":true,"text":"проверка","type":"text","ts":1797897024}}+ sleep 6
++ xcrun simctl io 30C6870E-AA68-44A7-B12E-03E531DF4DD1 screenshot out/phone-4-feed.png
+Detected file type 'PNG' from extension
+Wrote screenshot to: out/phone-4-feed.png
++ xcrun simctl io 756462CB-FDBE-42EE-9166-3087C208F5D3 screenshot out/watch-4-after-message.png
+Detected file type 'PNG' from extension
+Wrote screenshot to: out/watch-4-after-message.png
++ pkill -INT -f 'simctl io'
++ sleep 3
+Recording completed. Writing to disk.
+
+Wrote video to: out/watch.mp4
+Recording completed. Writing to disk.
+
+Wrote video to: out/phone.mp4
++ cp /Users/runner/work/_temp/bridge.log out/bridge.log
++ xcrun simctl spawn 756462CB-FDBE-42EE-9166-3087C208F5D3 log show --last 3m --predicate 'process == "WAWatch"' --style compact
